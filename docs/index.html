@@ -27,6 +27,7 @@
   --rust: #FF6B35;
   --rust-2: #FF9366;
   --rust-ghost: rgba(255, 107, 53, 0.13);
+  --amber: #D9A441;
   --gutter: 126px;
   --node: 34px;
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
@@ -106,6 +107,23 @@ a { color: var(--rust-2); }
   margin: 30px 0 0;
 }
 .stats li { display: flex; flex-direction: column; }
+.stat {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  cursor: pointer;
+  border-bottom: 1px dashed var(--line-2);
+  transition: border-color .2s;
+}
+.stat:hover { border-bottom-color: var(--rust); }
+.stat:hover span { color: var(--rust-2); }
 .stats b {
   font-size: 26px;
   font-weight: 600;
@@ -454,7 +472,8 @@ a { color: var(--rust-2); }
 .stage.is-brushing .step:not(.is-brushed) .node__tag,
 .stage.is-brushing .band:not(.is-brushed),
 .stage.is-brushing .lanes__row:not(.is-brushed),
-.fams.is-brushing .chip:not(.is-brushed) {
+.atlas.is-brushing .srow:not(.is-brushed),
+.atlas.is-brushing .atlas__col:not(.is-brushed) {
   opacity: 0.32;
 }
 
@@ -465,12 +484,9 @@ a { color: var(--rust-2); }
 .stage.is-brushing .step.is-brushed .node__label { color: var(--ink); }
 .stage.is-brushing .lanes__row.is-brushed .lanes__name { color: var(--rust-2); }
 .stage.is-brushing .band.is-brushed { color: var(--rust-2); border-color: rgba(255, 107, 53, 0.42); }
-.fams.is-brushing .chip.is-brushed {
-  color: var(--ink);
-  border-color: rgba(255, 107, 53, 0.45);
-}
+.atlas.is-brushing .srow.is-brushed .srow__btn { color: var(--ink); }
 
-.stage .step, .stage .band, .stage .lanes__row, .fams .chip {
+.stage .step, .stage .band, .stage .lanes__row, .atlas .srow {
   transition: opacity .22s var(--ease);
 }
 
@@ -558,6 +574,59 @@ a { color: var(--rust-2); }
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------------------------------------------------------------- ledger */
+
+.ledger {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.ledger__k {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--dim);
+  margin-bottom: 10px;
+}
+
+.ledger__rows { display: flex; flex-wrap: wrap; gap: 14px; }
+
+.lgroup {
+  display: flex;
+  gap: 4px;
+  padding-left: 14px;
+  border-left: 1px solid var(--line);
+  opacity: 0.45;
+  transition: opacity .25s;
+}
+.lgroup:first-child { padding-left: 0; border-left: 0; }
+.lgroup.is-here { opacity: 1; }
+
+.gmark {
+  appearance: none;
+  border: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  padding: 0;
+  cursor: pointer;
+  background: var(--line-2);
+  transition: transform .2s var(--ease), box-shadow .2s;
+}
+.gmark--decision { background: var(--amber); }
+.gmark--hold { background: var(--rust); }
+.gmark:hover { transform: scale(1.25); }
+.gmark.is-live { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--rust-2); }
+.gmark:focus-visible { outline: 2px solid var(--rust-2); outline-offset: 2px; }
+.gmark.is-flash { animation: flash .9s var(--ease) 1; }
+
+@keyframes flash {
+  0%, 100% { transform: none; }
+  30% { transform: scale(1.55); }
+  65% { transform: scale(1.1); }
+}
+
 /* --------------------------------------------------------------- console */
 
 .console {
@@ -613,6 +682,7 @@ a { color: var(--rust-2); }
 .ln--cmd { color: var(--ink); }
 .ln--ok { color: #6FD08C; }
 .ln--stop { color: var(--rust-2); font-weight: 600; }
+.ln--call { color: var(--amber); font-weight: 600; }
 .ln--note { color: var(--dim); font-style: italic; }
 
 @keyframes rise {
@@ -667,58 +737,116 @@ a { color: var(--rust-2); }
 .key--on { background: var(--rust); }
 .key--off { background: var(--line-2); margin-left: 10px; }
 
-.fams {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 26px 22px;
-  margin-top: 24px;
+.atlas {
+  --atlas-cols: minmax(160px, 1fr) repeat(5, 76px) 58px;
+  margin-top: 22px;
 }
 
-.fam__name {
+.atlas__head { align-items: end; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+
+.atlas__col {
+  appearance: none;
+  border: 0;
+  background: none;
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  cursor: pointer;
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+  transition: color .25s, opacity .22s;
+}
+.atlas__col:hover, .atlas__col.is-brushed { color: var(--rust-2); }
+
+.atlas__fanout-k {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+  text-align: center;
+  padding-bottom: 6px;
+}
+
+.atlas__fam {
+  font-family: var(--mono);
+  font-size: 10px;
   letter-spacing: 0.11em;
   text-transform: uppercase;
   color: var(--dim);
-  margin-bottom: 10px;
+  margin: 20px 0 6px;
 }
 
-.chip {
+.srow { border-bottom: 1px solid rgba(38, 38, 44, 0.6); }
+
+.srow__btn {
   appearance: none;
-  display: flex;
+  display: grid;
+  grid-template-columns: var(--atlas-cols);
+  grid-column: 1 / -1;
   align-items: center;
-  gap: 9px;
   width: 100%;
   text-align: left;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--dim);
+  border: 0;
+  background: none;
   font: inherit;
-  font-size: 13px;
-  padding: 9px 12px;
-  border-radius: 9px;
-  margin-bottom: 7px;
+  color: var(--dim);
+  padding: 9px 0;
   cursor: pointer;
-  transition: color .25s, border-color .25s, background .25s;
+  transition: color .25s, background .25s, opacity .22s;
 }
-.chip::before {
-  content: "";
-  width: 7px;
-  height: 7px;
+.srow__btn:hover { color: var(--ink); background: rgba(255, 255, 255, 0.02); }
+.srow.is-on .srow__btn { color: var(--muted); }
+.srow.is-live .srow__btn { color: var(--ink); background: var(--rust-ghost); }
+.srow__btn:focus-visible { outline: 2px solid var(--rust-2); outline-offset: -2px; }
+
+.srow__name { display: flex; flex-direction: column; gap: 2px; padding-right: 14px; }
+.srow__title { font-size: 13px; }
+.srow__trig {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.03em;
+  color: var(--dim);
+}
+
+.mark {
+  justify-self: center;
+  width: 3px;
+  height: 3px;
   border-radius: 50%;
   background: var(--line-2);
-  flex: none;
-  transition: background .25s, box-shadow .25s;
+  transition: background .25s, width .25s, height .25s, box-shadow .25s;
 }
-.chip:hover { color: var(--ink); border-color: var(--line-2); }
-.chip.is-on { color: var(--muted); border-color: var(--line-2); }
-.chip.is-on::before { background: var(--rust); }
-.chip.is-live {
-  color: var(--ink);
-  border-color: rgba(255, 107, 53, 0.45);
-  background: var(--rust-ghost);
+.mark.is-on { width: 7px; height: 7px; background: var(--dim); }
+.srow.is-on .mark.is-on { background: var(--rust); }
+.srow.is-live .mark.is-on { background: var(--rust); box-shadow: 0 0 0 4px var(--rust-ghost); }
+
+.fanout {
+  justify-self: center;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
 }
-.chip.is-live::before { background: var(--rust); box-shadow: 0 0 0 4px var(--rust-ghost); }
+
+.atlas__tot {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  align-items: center;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--dim);
+  letter-spacing: 0.04em;
+}
+.atlas__tot > span { text-align: center; }
+.atlas__tot > span:first-child { text-align: left; letter-spacing: 0.08em; text-transform: uppercase; }
 
 /* -------------------------------------------------------------- practice */
 
@@ -832,6 +960,16 @@ a { color: var(--rust-2); }
 }
 .sheet h4 + p { margin-top: 7px; color: var(--muted); font-size: 14.5px; }
 
+.sheet__trig {
+  margin-top: 16px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--dim);
+}
+.sheet__trig[hidden] { display: none; }
+
+.sheet__in-none { font-size: 13px; color: var(--dim); max-width: 46ch; }
+
 .sheet__in {
   margin-top: 24px;
   padding-top: 16px;
@@ -863,6 +1001,12 @@ a { color: var(--rust-2); }
 .jump:hover { border-color: var(--rust); }
 
 /* ------------------------------------------------------------ responsive */
+
+@media (max-width: 940px) {
+  /* The atlas is a table: crushing the columns destroys it, so it scrolls. */
+  .atlas { overflow-x: auto; }
+  .atlas > * { min-width: 560px; }
+}
 
 @media (max-width: 1080px) {
   :root { --gutter: 112px; }
@@ -900,10 +1044,14 @@ a { color: var(--rust-2); }
       retailer. Pick a journey and watch the work move through them.
     </p>
     <ul class="stats">
-      <li><b id="stat-systems">13</b><span>systems in production</span></li>
+      <li><button class="stat" id="go-atlas" type="button">
+        <b id="stat-systems">13</b><span>systems in production</span>
+      </button></li>
       <li><b id="stat-platforms">5</b><span>platforms of record</span></li>
-      <li><b>~17k</b><span>lines of Python</span></li>
-      <li><b>0</b><span>send without a person</span></li>
+      <li><b id="stat-links">23</b><span>declared integrations</span></li>
+      <li><button class="stat" id="go-ledger" type="button">
+        <b>0</b><span>send without a person</span>
+      </button></li>
     </ul>
     <p class="note">
       Structure is real. Every value below is invented &mdash; no customer, clinic, order or plan
@@ -944,6 +1092,11 @@ a { color: var(--rust-2); }
         <button class="ctl" id="next" type="button" title="Next step (right arrow)" aria-label="Next step">&rarr;</button>
         <span class="counter" id="counter">1 / 1</span>
       </div>
+
+      <div class="ledger" id="ledger">
+        <p class="ledger__k" id="ledger-k"></p>
+        <div class="ledger__rows" id="ledger-rows"></div>
+      </div>
     </section>
 
     <section class="console" aria-label="Step detail">
@@ -972,7 +1125,7 @@ a { color: var(--rust-2); }
         <span class="key key--off"></span> runs elsewhere
       </p>
     </div>
-    <div class="fams" id="fams"></div>
+    <div class="atlas" id="fams"></div>
   </section>
 
   <section class="practice" aria-label="Release rules">
@@ -1005,6 +1158,7 @@ a { color: var(--rust-2); }
   <p id="sheet-does"></p>
   <h4 id="sheet-call-k">The call I made</h4>
   <p id="sheet-decision"></p>
+  <p class="sheet__trig" id="sheet-trig"></p>
   <div id="sheet-in"></div>
 </dialog>
 
@@ -1102,6 +1256,7 @@ const SYSTEMS = [
     id: "po-order",
     name: "Purchase order intake",
     family: "order-ops",
+    trigger: "an emailed document",
     platforms: ["shopify", "gorgias"],
     does: "Reads emailed purchase orders from hospitals and health services and turns them into orders. One reader per customer format, every one of them returning the same normalised shape.",
     decision:
@@ -1111,6 +1266,7 @@ const SYSTEMS = [
     id: "exchange",
     name: "Exchange orders",
     family: "order-ops",
+    trigger: "a ticket",
     platforms: ["shopify", "starshipit"],
     does: "Creates the replacement order behind a fault or a wrong fit, with shipping free, tax handled and the original order linked to it.",
     decision:
@@ -1120,6 +1276,7 @@ const SYSTEMS = [
     id: "oos",
     name: "Out of stock handler",
     family: "care",
+    trigger: "a ticket",
     platforms: ["shopify", "gorgias"],
     does: "When a line cannot be fulfilled, checks live stock, finds genuinely available alternatives in the right size and width, and drafts the reply on the ticket.",
     decision:
@@ -1129,6 +1286,7 @@ const SYSTEMS = [
     id: "faults",
     name: "Faults workflow",
     family: "care",
+    trigger: "a ticket",
     platforms: ["shopify", "gorgias"],
     does: "Works out what kind of fault has been reported and branches to the right outcome: a replacement, a credit, or a request for photographs.",
     decision:
@@ -1138,6 +1296,7 @@ const SYSTEMS = [
     id: "showroom",
     name: "Showroom booking",
     family: "care",
+    trigger: "a ticket",
     platforms: ["gorgias"],
     does: "Sends a booking link, takes the slot the customer picks, writes the calendar invite and records the appointment.",
     decision:
@@ -1147,6 +1306,7 @@ const SYSTEMS = [
     id: "invoice",
     name: "PDF invoicing",
     family: "care",
+    trigger: "a ticket",
     platforms: ["shopify", "gorgias"],
     does: "Finds the order behind a ticket, fetches the invoice PDF, attaches it and replies on the same ticket.",
     decision:
@@ -1156,6 +1316,7 @@ const SYSTEMS = [
     id: "noise-filter",
     name: "Ticket noise filter",
     family: "care",
+    trigger: "a ticket",
     platforms: ["gorgias"],
     does: "Classifies incoming tickets and separates the ones that need a person from the ones that only need an answer, before anybody opens the queue.",
     decision:
@@ -1165,6 +1326,7 @@ const SYSTEMS = [
     id: "dialpad-sms",
     name: "Missed call texter",
     family: "care",
+    trigger: "a missed call",
     platforms: ["dialpad"],
     does: "Texts anyone whose call went unanswered, moving the conversation onto a channel that can actually be worked and measured.",
     decision:
@@ -1174,6 +1336,7 @@ const SYSTEMS = [
     id: "ndis",
     name: "NDIS order flow",
     family: "billing",
+    trigger: "an intake form",
     platforms: ["formstack", "shopify", "starshipit", "gorgias"],
     does: "Seven steps from the intake form through to the plan manager invoice. Keeps the three parties involved apart and applies the funding rules.",
     decision:
@@ -1183,6 +1346,7 @@ const SYSTEMS = [
     id: "payment-followup",
     name: "Payment followup",
     family: "billing",
+    trigger: "a schedule",
     platforms: ["shopify", "gorgias"],
     does: "Groups outstanding invoices by company and drafts one ticket each, with a table of what is owed and every invoice attached.",
     decision:
@@ -1192,6 +1356,7 @@ const SYSTEMS = [
     id: "reconciliation",
     name: "Payment reconciliation",
     family: "billing",
+    trigger: "a ticket",
     platforms: ["shopify", "gorgias"],
     does: "Reads proof of payment off a ticket, matches it to the right orders, compares the amount and marks them paid.",
     decision:
@@ -1201,6 +1366,7 @@ const SYSTEMS = [
     id: "store-credit",
     name: "Store credit",
     family: "billing",
+    trigger: "a ticket",
     platforms: ["shopify"],
     does: "Issues credit against the value of a returned or unfulfillable line, valid for three years, and offsets it against a future order.",
     decision:
@@ -1210,6 +1376,7 @@ const SYSTEMS = [
     id: "monthly-report",
     name: "NDIS monthly report",
     family: "reporting",
+    trigger: "a schedule",
     platforms: ["shopify"],
     does: "Pulls a month of NDIS orders into the shape the funding side asks for, with the split between participants, plan managers and coordinators intact.",
     decision:
@@ -1234,6 +1401,25 @@ const PRACTICE = [
  * system declares. Tests enforce all three, so a typo breaks the build rather
  * than quietly drawing a connection that does not exist.
  */
+/**
+ * What kind of step this is, derived from what it printed rather than stored
+ * alongside it. Two fields would eventually disagree; one cannot.
+ *
+ *   hold      it stopped and waited for a person
+ *   decision  it chose between real alternatives and said which it rejected
+ *   auto      it did the work
+ */
+function gateOf(step) {
+  var marker = function (word) {
+    return step.console.some(function (l) {
+      return l.indexOf("  " + word) === 0;
+    });
+  };
+  if (marker("HELD") || marker("BLOCKED")) return "hold";
+  if (marker("decision")) return "decision";
+  return "auto";
+}
+
 const SCENARIOS = [
   {
     id: "ndis",
@@ -1290,8 +1476,8 @@ const SCENARIOS = [
           "    known            247",
           "    matched on       name",
           "",
-          "  note  name beats domain, because domains lie",
-          "  ok    billing contact resolved",
+          "  decision  name beats domain, because domains lie",
+          "  ok        billing contact resolved",
         ],
       },
       {
@@ -1303,8 +1489,8 @@ const SCENARIOS = [
           "    + delivery       assistive technology",
           "    + fitting        assessment",
           "",
-          "  note  funded services, not shipping and handling",
-          "  ok    applied by rule, not from memory",
+          "  decision  billed as services, not as shipping",
+          "  ok        applied by rule, not from memory",
         ],
       },
       {
@@ -1438,8 +1624,8 @@ const SCENARIOS = [
           "    on hand          4",
           "    committed        4",
           "",
-          "  note  zero available does not mean zero stock",
-          "  ok    truly unfulfillable, not just committed",
+          "  decision  zero available is not zero stock",
+          "  ok        truly unfulfillable, not just committed",
         ],
       },
       {
@@ -1464,8 +1650,8 @@ const SCENARIOS = [
           "    same size        1 in stock",
           "    rejected         4, not enough stock to promise",
           "",
-          "  note  width is matched before size, never after",
-          "  ok    only genuinely available options",
+          "  decision  width before size, never the other way",
+          "  ok        only genuinely available options",
         ],
       },
       {
@@ -1604,6 +1790,7 @@ const SCENARIOS = [
     "sheet-does", "sheet-decision", "sheet-in", "say",
     "sheet-glyph", "sheet-does-k", "sheet-call-k",
     "ending", "ending-out", "ending-count", "ending-call", "ending-next", "ending-replay",
+    "ledger", "ledger-k", "ledger-rows", "sheet-trig", "stat-links", "go-atlas", "go-ledger",
     "play-icon", "play-text", "stat-systems", "stat-platforms",
   ].forEach(function (id) {
     el[id] = document.getElementById(id);
@@ -1661,7 +1848,7 @@ const SCENARIOS = [
     note: "ln ln--note",
     BLOCKED: "ln ln--stop",
     HELD: "ln ln--stop",
-    decision: "ln ln--stop",
+    decision: "ln ln--call",
   };
 
   function lineClass(text) {
@@ -1669,6 +1856,12 @@ const SCENARIOS = [
     if (t.charAt(0) === ">") return "ln ln--cmd";
     return TONE[t.split(/\s+/)[0]] || "ln";
   }
+
+  var LEDGER_WORD = {
+    auto: "ran on its own",
+    decision: "a judgement call",
+    hold: "held for a person",
+  };
 
   function scenario() { return SCENARIOS[state.scenario]; }
   function step() { return scenario().steps[state.step]; }
@@ -1701,28 +1894,117 @@ const SCENARIOS = [
     });
   }
 
-  function buildFamilies() {
+  /**
+   * Every system against every platform, rather than a list of names.
+   *
+   * A journey shows one path. This shows the shape: two platforms of record
+   * carry most of the operation and three are single-purpose edges, which is
+   * not inferable from watching four playthroughs. The marginal totals are the
+   * point of it, so they stay even though they crowd the row.
+   */
+  function buildAtlas() {
+    var row = function (cls) {
+      var r = make("div", cls);
+      r.style.display = "grid";
+      r.style.gridTemplateColumns = "var(--atlas-cols)";
+      return r;
+    };
+
+    var head = row("atlas__head");
+    head.appendChild(make("span"));
+    PLATFORMS.forEach(function (p) {
+      var cell = make("button", "atlas__col");
+      cell.type = "button";
+      cell.appendChild(glyphFor(p.id, 15));
+      cell.appendChild(make("span", null, p.name));
+      cell.addEventListener("click", function () { openPlatform(p.id); });
+      cell.addEventListener("mouseenter", function () { brush("platform", p.id); });
+      cell.addEventListener("mouseleave", function () { brush(null, null); });
+      head.appendChild(cell);
+    });
+    head.appendChild(make("span", "atlas__fanout-k", "links"));
+    el.fams.appendChild(head);
+
     FAMILIES.forEach(function (fam) {
       var members = SYSTEMS.filter(function (s) { return s.family === fam.id; });
       if (!members.length) return;
 
-      var group = make("div", "fam");
-      group.appendChild(make("p", "fam__name", fam.name));
+      el.fams.appendChild(make("p", "atlas__fam", fam.name));
 
       members.forEach(function (sys) {
-        var chip = make("button", "chip", sys.name);
-        chip.type = "button";
-        chip.dataset.system = sys.id;
-        chip.addEventListener("click", function () { openSheet(sys.id); });
-        chip.addEventListener("mouseenter", function () { brush("system", sys.id); });
-        chip.addEventListener("mouseleave", function () { brush(null, null); });
-        chip.addEventListener("focus", function () { brush("system", sys.id); });
-        chip.addEventListener("blur", function () { brush(null, null); });
-        group.appendChild(chip);
-      });
+        var r = row("srow");
+        var btn = make("button", "srow__btn");
+        btn.type = "button";
+        btn.dataset.system = sys.id;
 
-      el.fams.appendChild(group);
+        var name = make("span", "srow__name");
+        name.appendChild(make("span", "srow__title", sys.name));
+        name.appendChild(make("span", "srow__trig", "starts with " + sys.trigger));
+        btn.appendChild(name);
+
+        PLATFORMS.forEach(function (p) {
+          var cell = make("span", "mark");
+          if (sys.platforms.indexOf(p.id) !== -1) cell.classList.add("is-on");
+          btn.appendChild(cell);
+        });
+
+        btn.appendChild(make("span", "fanout", String(sys.platforms.length)));
+        btn.addEventListener("click", function () { openSheet(sys.id); });
+        btn.addEventListener("mouseenter", function () { brush("system", sys.id); });
+        btn.addEventListener("mouseleave", function () { brush(null, null); });
+        btn.addEventListener("focus", function () { brush("system", sys.id); });
+        btn.addEventListener("blur", function () { brush(null, null); });
+
+        r.appendChild(btn);
+        r.dataset.system = sys.id;
+        el.fams.appendChild(r);
+      });
     });
+
+    var tot = row("atlas__tot");
+    tot.appendChild(make("span", null, "systems on each platform"));
+    var links = 0;
+    PLATFORMS.forEach(function (p) {
+      var n = SYSTEMS.filter(function (s) { return s.platforms.indexOf(p.id) !== -1; }).length;
+      links += n;
+      tot.appendChild(make("span", null, String(n)));
+    });
+    tot.appendChild(make("span", "fanout", String(links)));
+    el.fams.appendChild(tot);
+  }
+
+  function buildLedger() {
+    var counts = { auto: 0, decision: 0, hold: 0 };
+    var steps = 0;
+
+    SCENARIOS.forEach(function (s, j) {
+      var group = make("div", "lgroup");
+      group.dataset.j = String(j);
+      s.steps.forEach(function (st, i) {
+        var gate = gateOf(st);
+        counts[gate] += 1;
+        steps += 1;
+
+        var m = make("button", "gmark gmark--" + gate);
+        m.type = "button";
+        m.dataset.j = String(j);
+        m.dataset.i = String(i);
+        m.title = s.title + "  ·  " + st.label + "  ·  " + LEDGER_WORD[gate];
+        m.setAttribute("aria-label", m.title);
+        m.addEventListener("click", function () {
+          select(j, false);
+          goTo(i, false);
+        });
+        group.appendChild(m);
+      });
+      el["ledger-rows"].appendChild(group);
+    });
+
+    el["ledger-k"].textContent = [
+      counts.hold + " held for a person",
+      counts.decision + " judgement calls",
+      steps + " steps",
+    ].join("  ·  ");
   }
 
   function buildPractice() {
@@ -1856,8 +2138,11 @@ const SCENARIOS = [
       row.classList.toggle("is-brushed", platformOn(row.dataset.platform));
     });
 
-    Array.prototype.forEach.call(el.fams.querySelectorAll(".chip"), function (chip) {
-      chip.classList.toggle("is-brushed", systemOn(chip.dataset.system));
+    Array.prototype.forEach.call(el.fams.querySelectorAll(".srow"), function (r) {
+      r.classList.toggle("is-brushed", systemOn(r.dataset.system));
+    });
+    Array.prototype.forEach.call(el.fams.querySelectorAll(".atlas__col"), function (col, n) {
+      col.classList.toggle("is-brushed", platformOn(PLATFORMS[n].id));
     });
 
     el.stage.classList.toggle("is-brushing", lit);
@@ -1916,11 +2201,19 @@ const SCENARIOS = [
     });
 
     var sys = SYSTEM[current.system];
-    Array.prototype.forEach.call(el.fams.querySelectorAll(".chip"), function (chip) {
-      var id = chip.dataset.system;
+    Array.prototype.forEach.call(el.fams.querySelectorAll(".srow"), function (r) {
+      var id = r.dataset.system;
       var used = steps.some(function (s) { return s.system === id; });
-      chip.classList.toggle("is-on", used);
-      chip.classList.toggle("is-live", id === sys.id);
+      r.classList.toggle("is-on", used);
+      r.classList.toggle("is-live", id === sys.id);
+    });
+
+    Array.prototype.forEach.call(el["ledger-rows"].children, function (group) {
+      var here = Number(group.dataset.j) === state.scenario;
+      group.classList.toggle("is-here", here);
+      Array.prototype.forEach.call(group.children, function (m) {
+        m.classList.toggle("is-live", here && Number(m.dataset.i) === state.step);
+      });
     });
 
     el.steps.classList.toggle("is-running", state.playing && !calm);
@@ -2079,6 +2372,8 @@ const SCENARIOS = [
     el["sheet-decision"].textContent = opts.call;
     el["sheet-in"].textContent = "";
     el["sheet-in"].className = "";
+    el["sheet-trig"].textContent = opts.trigger || "";
+    el["sheet-trig"].hidden = !opts.trigger;
   }
 
   /** A platform is a thing on this page too, not just a lane label. */
@@ -2124,6 +2419,7 @@ const SCENARIOS = [
       does: sys.does,
       callLabel: "The call I made",
       call: sys.decision,
+      trigger: "Starts with " + sys.trigger + ".",
     });
 
     var appears = SCENARIOS.filter(function (s) {
@@ -2143,6 +2439,15 @@ const SCENARIOS = [
         });
         el["sheet-in"].appendChild(b);
       });
+    } else {
+      // Six of the thirteen are not order-shaped, so they appear in none of the
+      // four journeys. Saying so beats ending the panel on an empty box.
+      el["sheet-in"].className = "sheet__in";
+      el["sheet-in"].appendChild(make(
+        "span",
+        "sheet__in-none",
+        "Not on one of the four journeys here. It starts from " + sys.trigger + "."
+      ));
     }
 
     el.sheet.showModal();
@@ -2160,6 +2465,19 @@ const SCENARIOS = [
     });
     el.next.addEventListener("click", function () {
       goTo(Math.min(scenario().steps.length - 1, state.step + 1), false);
+    });
+    el["go-atlas"].addEventListener("click", function () {
+      el.fams.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+    });
+    el["go-ledger"].addEventListener("click", function () {
+      el.ledger.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+      // Point at the answer rather than just scrolling near it.
+      var holds = el["ledger-rows"].querySelectorAll(".gmark--hold");
+      Array.prototype.forEach.call(holds, function (m) {
+        m.classList.remove("is-flash");
+        void m.offsetWidth;
+        m.classList.add("is-flash");
+      });
     });
     el["ending-next"].addEventListener("click", function () {
       select(Number(el["ending-next"].dataset.go), true);
@@ -2216,9 +2534,13 @@ const SCENARIOS = [
   function start() {
     el["stat-systems"].textContent = SYSTEMS.length;
     el["stat-platforms"].textContent = PLATFORMS.length;
+    el["stat-links"].textContent = SYSTEMS.reduce(function (n, s) {
+      return n + s.platforms.length;
+    }, 0);
 
     buildTabs();
-    buildFamilies();
+    buildAtlas();
+    buildLedger();
     buildPractice();
     wire();
 

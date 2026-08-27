@@ -91,6 +91,7 @@ export const SYSTEMS = [
     id: "po-order",
     name: "Purchase order intake",
     family: "order-ops",
+    trigger: "an emailed document",
     platforms: ["shopify", "gorgias"],
     does: "Reads emailed purchase orders from hospitals and health services and turns them into orders. One reader per customer format, every one of them returning the same normalised shape.",
     decision:
@@ -100,6 +101,7 @@ export const SYSTEMS = [
     id: "exchange",
     name: "Exchange orders",
     family: "order-ops",
+    trigger: "a ticket",
     platforms: ["shopify", "starshipit"],
     does: "Creates the replacement order behind a fault or a wrong fit, with shipping free, tax handled and the original order linked to it.",
     decision:
@@ -109,6 +111,7 @@ export const SYSTEMS = [
     id: "oos",
     name: "Out of stock handler",
     family: "care",
+    trigger: "a ticket",
     platforms: ["shopify", "gorgias"],
     does: "When a line cannot be fulfilled, checks live stock, finds genuinely available alternatives in the right size and width, and drafts the reply on the ticket.",
     decision:
@@ -118,6 +121,7 @@ export const SYSTEMS = [
     id: "faults",
     name: "Faults workflow",
     family: "care",
+    trigger: "a ticket",
     platforms: ["shopify", "gorgias"],
     does: "Works out what kind of fault has been reported and branches to the right outcome: a replacement, a credit, or a request for photographs.",
     decision:
@@ -127,6 +131,7 @@ export const SYSTEMS = [
     id: "showroom",
     name: "Showroom booking",
     family: "care",
+    trigger: "a ticket",
     platforms: ["gorgias"],
     does: "Sends a booking link, takes the slot the customer picks, writes the calendar invite and records the appointment.",
     decision:
@@ -136,6 +141,7 @@ export const SYSTEMS = [
     id: "invoice",
     name: "PDF invoicing",
     family: "care",
+    trigger: "a ticket",
     platforms: ["shopify", "gorgias"],
     does: "Finds the order behind a ticket, fetches the invoice PDF, attaches it and replies on the same ticket.",
     decision:
@@ -145,6 +151,7 @@ export const SYSTEMS = [
     id: "noise-filter",
     name: "Ticket noise filter",
     family: "care",
+    trigger: "a ticket",
     platforms: ["gorgias"],
     does: "Classifies incoming tickets and separates the ones that need a person from the ones that only need an answer, before anybody opens the queue.",
     decision:
@@ -154,6 +161,7 @@ export const SYSTEMS = [
     id: "dialpad-sms",
     name: "Missed call texter",
     family: "care",
+    trigger: "a missed call",
     platforms: ["dialpad"],
     does: "Texts anyone whose call went unanswered, moving the conversation onto a channel that can actually be worked and measured.",
     decision:
@@ -163,6 +171,7 @@ export const SYSTEMS = [
     id: "ndis",
     name: "NDIS order flow",
     family: "billing",
+    trigger: "an intake form",
     platforms: ["formstack", "shopify", "starshipit", "gorgias"],
     does: "Seven steps from the intake form through to the plan manager invoice. Keeps the three parties involved apart and applies the funding rules.",
     decision:
@@ -172,6 +181,7 @@ export const SYSTEMS = [
     id: "payment-followup",
     name: "Payment followup",
     family: "billing",
+    trigger: "a schedule",
     platforms: ["shopify", "gorgias"],
     does: "Groups outstanding invoices by company and drafts one ticket each, with a table of what is owed and every invoice attached.",
     decision:
@@ -181,6 +191,7 @@ export const SYSTEMS = [
     id: "reconciliation",
     name: "Payment reconciliation",
     family: "billing",
+    trigger: "a ticket",
     platforms: ["shopify", "gorgias"],
     does: "Reads proof of payment off a ticket, matches it to the right orders, compares the amount and marks them paid.",
     decision:
@@ -190,6 +201,7 @@ export const SYSTEMS = [
     id: "store-credit",
     name: "Store credit",
     family: "billing",
+    trigger: "a ticket",
     platforms: ["shopify"],
     does: "Issues credit against the value of a returned or unfulfillable line, valid for three years, and offsets it against a future order.",
     decision:
@@ -199,6 +211,7 @@ export const SYSTEMS = [
     id: "monthly-report",
     name: "NDIS monthly report",
     family: "reporting",
+    trigger: "a schedule",
     platforms: ["shopify"],
     does: "Pulls a month of NDIS orders into the shape the funding side asks for, with the split between participants, plan managers and coordinators intact.",
     decision:
@@ -223,6 +236,25 @@ export const PRACTICE = [
  * system declares. Tests enforce all three, so a typo breaks the build rather
  * than quietly drawing a connection that does not exist.
  */
+/**
+ * What kind of step this is, derived from what it printed rather than stored
+ * alongside it. Two fields would eventually disagree; one cannot.
+ *
+ *   hold      it stopped and waited for a person
+ *   decision  it chose between real alternatives and said which it rejected
+ *   auto      it did the work
+ */
+export function gateOf(step) {
+  var marker = function (word) {
+    return step.console.some(function (l) {
+      return l.indexOf("  " + word) === 0;
+    });
+  };
+  if (marker("HELD") || marker("BLOCKED")) return "hold";
+  if (marker("decision")) return "decision";
+  return "auto";
+}
+
 export const SCENARIOS = [
   {
     id: "ndis",
@@ -279,8 +311,8 @@ export const SCENARIOS = [
           "    known            247",
           "    matched on       name",
           "",
-          "  note  name beats domain, because domains lie",
-          "  ok    billing contact resolved",
+          "  decision  name beats domain, because domains lie",
+          "  ok        billing contact resolved",
         ],
       },
       {
@@ -292,8 +324,8 @@ export const SCENARIOS = [
           "    + delivery       assistive technology",
           "    + fitting        assessment",
           "",
-          "  note  funded services, not shipping and handling",
-          "  ok    applied by rule, not from memory",
+          "  decision  billed as services, not as shipping",
+          "  ok        applied by rule, not from memory",
         ],
       },
       {
@@ -427,8 +459,8 @@ export const SCENARIOS = [
           "    on hand          4",
           "    committed        4",
           "",
-          "  note  zero available does not mean zero stock",
-          "  ok    truly unfulfillable, not just committed",
+          "  decision  zero available is not zero stock",
+          "  ok        truly unfulfillable, not just committed",
         ],
       },
       {
@@ -453,8 +485,8 @@ export const SCENARIOS = [
           "    same size        1 in stock",
           "    rejected         4, not enough stock to promise",
           "",
-          "  note  width is matched before size, never after",
-          "  ok    only genuinely available options",
+          "  decision  width before size, never the other way",
+          "  ok        only genuinely available options",
         ],
       },
       {

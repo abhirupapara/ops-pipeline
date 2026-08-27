@@ -34,6 +34,7 @@
     "sheet-does", "sheet-decision", "sheet-in", "say",
     "sheet-glyph", "sheet-does-k", "sheet-call-k",
     "ending", "ending-out", "ending-count", "ending-call", "ending-next", "ending-replay",
+    "ledger", "ledger-k", "ledger-rows", "sheet-trig", "stat-links", "go-atlas", "go-ledger",
     "play-icon", "play-text", "stat-systems", "stat-platforms",
   ].forEach(function (id) {
     el[id] = document.getElementById(id);
@@ -91,7 +92,7 @@
     note: "ln ln--note",
     BLOCKED: "ln ln--stop",
     HELD: "ln ln--stop",
-    decision: "ln ln--stop",
+    decision: "ln ln--call",
   };
 
   function lineClass(text) {
@@ -99,6 +100,12 @@
     if (t.charAt(0) === ">") return "ln ln--cmd";
     return TONE[t.split(/\s+/)[0]] || "ln";
   }
+
+  var LEDGER_WORD = {
+    auto: "ran on its own",
+    decision: "a judgement call",
+    hold: "held for a person",
+  };
 
   function scenario() { return SCENARIOS[state.scenario]; }
   function step() { return scenario().steps[state.step]; }
@@ -131,28 +138,117 @@
     });
   }
 
-  function buildFamilies() {
+  /**
+   * Every system against every platform, rather than a list of names.
+   *
+   * A journey shows one path. This shows the shape: two platforms of record
+   * carry most of the operation and three are single-purpose edges, which is
+   * not inferable from watching four playthroughs. The marginal totals are the
+   * point of it, so they stay even though they crowd the row.
+   */
+  function buildAtlas() {
+    var row = function (cls) {
+      var r = make("div", cls);
+      r.style.display = "grid";
+      r.style.gridTemplateColumns = "var(--atlas-cols)";
+      return r;
+    };
+
+    var head = row("atlas__head");
+    head.appendChild(make("span"));
+    PLATFORMS.forEach(function (p) {
+      var cell = make("button", "atlas__col");
+      cell.type = "button";
+      cell.appendChild(glyphFor(p.id, 15));
+      cell.appendChild(make("span", null, p.name));
+      cell.addEventListener("click", function () { openPlatform(p.id); });
+      cell.addEventListener("mouseenter", function () { brush("platform", p.id); });
+      cell.addEventListener("mouseleave", function () { brush(null, null); });
+      head.appendChild(cell);
+    });
+    head.appendChild(make("span", "atlas__fanout-k", "links"));
+    el.fams.appendChild(head);
+
     FAMILIES.forEach(function (fam) {
       var members = SYSTEMS.filter(function (s) { return s.family === fam.id; });
       if (!members.length) return;
 
-      var group = make("div", "fam");
-      group.appendChild(make("p", "fam__name", fam.name));
+      el.fams.appendChild(make("p", "atlas__fam", fam.name));
 
       members.forEach(function (sys) {
-        var chip = make("button", "chip", sys.name);
-        chip.type = "button";
-        chip.dataset.system = sys.id;
-        chip.addEventListener("click", function () { openSheet(sys.id); });
-        chip.addEventListener("mouseenter", function () { brush("system", sys.id); });
-        chip.addEventListener("mouseleave", function () { brush(null, null); });
-        chip.addEventListener("focus", function () { brush("system", sys.id); });
-        chip.addEventListener("blur", function () { brush(null, null); });
-        group.appendChild(chip);
-      });
+        var r = row("srow");
+        var btn = make("button", "srow__btn");
+        btn.type = "button";
+        btn.dataset.system = sys.id;
 
-      el.fams.appendChild(group);
+        var name = make("span", "srow__name");
+        name.appendChild(make("span", "srow__title", sys.name));
+        name.appendChild(make("span", "srow__trig", "starts with " + sys.trigger));
+        btn.appendChild(name);
+
+        PLATFORMS.forEach(function (p) {
+          var cell = make("span", "mark");
+          if (sys.platforms.indexOf(p.id) !== -1) cell.classList.add("is-on");
+          btn.appendChild(cell);
+        });
+
+        btn.appendChild(make("span", "fanout", String(sys.platforms.length)));
+        btn.addEventListener("click", function () { openSheet(sys.id); });
+        btn.addEventListener("mouseenter", function () { brush("system", sys.id); });
+        btn.addEventListener("mouseleave", function () { brush(null, null); });
+        btn.addEventListener("focus", function () { brush("system", sys.id); });
+        btn.addEventListener("blur", function () { brush(null, null); });
+
+        r.appendChild(btn);
+        r.dataset.system = sys.id;
+        el.fams.appendChild(r);
+      });
     });
+
+    var tot = row("atlas__tot");
+    tot.appendChild(make("span", null, "systems on each platform"));
+    var links = 0;
+    PLATFORMS.forEach(function (p) {
+      var n = SYSTEMS.filter(function (s) { return s.platforms.indexOf(p.id) !== -1; }).length;
+      links += n;
+      tot.appendChild(make("span", null, String(n)));
+    });
+    tot.appendChild(make("span", "fanout", String(links)));
+    el.fams.appendChild(tot);
+  }
+
+  function buildLedger() {
+    var counts = { auto: 0, decision: 0, hold: 0 };
+    var steps = 0;
+
+    SCENARIOS.forEach(function (s, j) {
+      var group = make("div", "lgroup");
+      group.dataset.j = String(j);
+      s.steps.forEach(function (st, i) {
+        var gate = gateOf(st);
+        counts[gate] += 1;
+        steps += 1;
+
+        var m = make("button", "gmark gmark--" + gate);
+        m.type = "button";
+        m.dataset.j = String(j);
+        m.dataset.i = String(i);
+        m.title = s.title + "  ·  " + st.label + "  ·  " + LEDGER_WORD[gate];
+        m.setAttribute("aria-label", m.title);
+        m.addEventListener("click", function () {
+          select(j, false);
+          goTo(i, false);
+        });
+        group.appendChild(m);
+      });
+      el["ledger-rows"].appendChild(group);
+    });
+
+    el["ledger-k"].textContent = [
+      counts.hold + " held for a person",
+      counts.decision + " judgement calls",
+      steps + " steps",
+    ].join("  ·  ");
   }
 
   function buildPractice() {
@@ -286,8 +382,11 @@
       row.classList.toggle("is-brushed", platformOn(row.dataset.platform));
     });
 
-    Array.prototype.forEach.call(el.fams.querySelectorAll(".chip"), function (chip) {
-      chip.classList.toggle("is-brushed", systemOn(chip.dataset.system));
+    Array.prototype.forEach.call(el.fams.querySelectorAll(".srow"), function (r) {
+      r.classList.toggle("is-brushed", systemOn(r.dataset.system));
+    });
+    Array.prototype.forEach.call(el.fams.querySelectorAll(".atlas__col"), function (col, n) {
+      col.classList.toggle("is-brushed", platformOn(PLATFORMS[n].id));
     });
 
     el.stage.classList.toggle("is-brushing", lit);
@@ -346,11 +445,19 @@
     });
 
     var sys = SYSTEM[current.system];
-    Array.prototype.forEach.call(el.fams.querySelectorAll(".chip"), function (chip) {
-      var id = chip.dataset.system;
+    Array.prototype.forEach.call(el.fams.querySelectorAll(".srow"), function (r) {
+      var id = r.dataset.system;
       var used = steps.some(function (s) { return s.system === id; });
-      chip.classList.toggle("is-on", used);
-      chip.classList.toggle("is-live", id === sys.id);
+      r.classList.toggle("is-on", used);
+      r.classList.toggle("is-live", id === sys.id);
+    });
+
+    Array.prototype.forEach.call(el["ledger-rows"].children, function (group) {
+      var here = Number(group.dataset.j) === state.scenario;
+      group.classList.toggle("is-here", here);
+      Array.prototype.forEach.call(group.children, function (m) {
+        m.classList.toggle("is-live", here && Number(m.dataset.i) === state.step);
+      });
     });
 
     el.steps.classList.toggle("is-running", state.playing && !calm);
@@ -509,6 +616,8 @@
     el["sheet-decision"].textContent = opts.call;
     el["sheet-in"].textContent = "";
     el["sheet-in"].className = "";
+    el["sheet-trig"].textContent = opts.trigger || "";
+    el["sheet-trig"].hidden = !opts.trigger;
   }
 
   /** A platform is a thing on this page too, not just a lane label. */
@@ -554,6 +663,7 @@
       does: sys.does,
       callLabel: "The call I made",
       call: sys.decision,
+      trigger: "Starts with " + sys.trigger + ".",
     });
 
     var appears = SCENARIOS.filter(function (s) {
@@ -573,6 +683,15 @@
         });
         el["sheet-in"].appendChild(b);
       });
+    } else {
+      // Six of the thirteen are not order-shaped, so they appear in none of the
+      // four journeys. Saying so beats ending the panel on an empty box.
+      el["sheet-in"].className = "sheet__in";
+      el["sheet-in"].appendChild(make(
+        "span",
+        "sheet__in-none",
+        "Not on one of the four journeys here. It starts from " + sys.trigger + "."
+      ));
     }
 
     el.sheet.showModal();
@@ -590,6 +709,19 @@
     });
     el.next.addEventListener("click", function () {
       goTo(Math.min(scenario().steps.length - 1, state.step + 1), false);
+    });
+    el["go-atlas"].addEventListener("click", function () {
+      el.fams.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+    });
+    el["go-ledger"].addEventListener("click", function () {
+      el.ledger.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+      // Point at the answer rather than just scrolling near it.
+      var holds = el["ledger-rows"].querySelectorAll(".gmark--hold");
+      Array.prototype.forEach.call(holds, function (m) {
+        m.classList.remove("is-flash");
+        void m.offsetWidth;
+        m.classList.add("is-flash");
+      });
     });
     el["ending-next"].addEventListener("click", function () {
       select(Number(el["ending-next"].dataset.go), true);
@@ -646,9 +778,13 @@
   function start() {
     el["stat-systems"].textContent = SYSTEMS.length;
     el["stat-platforms"].textContent = PLATFORMS.length;
+    el["stat-links"].textContent = SYSTEMS.reduce(function (n, s) {
+      return n + s.platforms.length;
+    }, 0);
 
     buildTabs();
-    buildFamilies();
+    buildAtlas();
+    buildLedger();
     buildPractice();
     wire();
 

@@ -27,10 +27,14 @@
       retailer. Pick a journey and watch the work move through them.
     </p>
     <ul class="stats">
-      <li><b id="stat-systems">13</b><span>systems in production</span></li>
+      <li><button class="stat" id="go-atlas" type="button">
+        <b id="stat-systems">13</b><span>systems in production</span>
+      </button></li>
       <li><b id="stat-platforms">5</b><span>platforms of record</span></li>
-      <li><b>~17k</b><span>lines of Python</span></li>
-      <li><b>0</b><span>send without a person</span></li>
+      <li><b id="stat-links">23</b><span>declared integrations</span></li>
+      <li><button class="stat" id="go-ledger" type="button">
+        <b>0</b><span>send without a person</span>
+      </button></li>
     </ul>
     <p class="note">
       Structure is real. Every value below is invented &mdash; no customer, clinic, order or plan
@@ -71,6 +75,11 @@
         <button class="ctl" id="next" type="button" title="Next step (right arrow)" aria-label="Next step">&rarr;</button>
         <span class="counter" id="counter">1 / 1</span>
       </div>
+
+      <div class="ledger" id="ledger">
+        <p class="ledger__k" id="ledger-k"></p>
+        <div class="ledger__rows" id="ledger-rows"></div>
+      </div>
     </section>
 
     <section class="console" aria-label="Step detail">
@@ -99,7 +108,7 @@
         <span class="key key--off"></span> runs elsewhere
       </p>
     </div>
-    <div class="fams" id="fams"></div>
+    <div class="atlas" id="fams"></div>
   </section>
 
   <section class="practice" aria-label="Release rules">
@@ -132,6 +141,7 @@
   <p id="sheet-does"></p>
   <h4 id="sheet-call-k">The call I made</h4>
   <p id="sheet-decision"></p>
+  <p class="sheet__trig" id="sheet-trig"></p>
   <div id="sheet-in"></div>
 </dialog>
 

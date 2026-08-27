@@ -21,8 +21,12 @@ plays through step by step:
   calls out to Shopify, Gorgias, Starshipit, Formstack or Dialpad — so you can see which steps
   are integration and which are pure decision.
 - **The console** prints what the step did and, where it matters, why.
-- **The strip at the bottom** is every system in production. The ones this journey uses light up;
-  the rest stay dim, because most of the work happens on other paths.
+- **The gate ledger** under the controls is all 23 steps across all four journeys as one row of
+  marks: grey ran on its own, amber was a judgement call, rust stopped and waited for a person.
+  Click any mark to jump straight to that step. It is the only cross-journey navigator on the
+  page, and it is what makes the "0 send without a person" claim countable rather than asserted.
+- **The atlas at the bottom** is every system against every platform, with the marginal totals.
+  A journey shows one path through the operation; this shows its shape.
 - **At the end of a journey** it lands: what the run actually achieved, the counts behind it, the
   design call from the last system to touch it, and the next journey.
 
@@ -31,8 +35,18 @@ it stay lit while the rest dim, along with every system that talks to it. Hover 
 steps and its platforms light instead. Without that rule these are four diagrams you
 cross-reference by eye; with it they are one instrument.
 
-Click any system for what it does and the design call behind it, or any platform for what it
-holds and how much of the operation touches it.
+Click any system for what it does, the design call behind it, and what starts it off. Click any
+platform for what it holds and how much of the operation touches it.
+
+### What the atlas says that a journey cannot
+
+Two platforms of record carry 19 of the 23 declared integrations; the other three are
+single-purpose edges. Six of the thirteen systems appear in none of the four journeys, because
+they do not start from an order — the trigger line under each name says whether it begins with a
+ticket, an intake form, an emailed document, a schedule or a missed call.
+
+The row totals and the column totals are counted at runtime from the same data the pipeline uses,
+and a test asserts they agree.
 
 ### On the glyphs
 
@@ -98,6 +112,10 @@ tests check the data model rather than the pixels:
 - every journey still shows a person in the loop, and has a sentence to land on at the end
 - no console line is wider than the panel, which renders pre-formatted and would clip it
 - every glyph is self-contained: no viewBox of its own, no class, nothing fetched
+- every system starts from one of exactly five triggers, so the atlas column stays comparable
+- the atlas adds up the same in both directions
+- **the gate on a step is derived from what it printed, never stored beside it** — the ledger and
+  the console are the same claim shown twice, and two fields would eventually disagree
 
 ## Running it
 

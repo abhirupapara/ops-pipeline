@@ -8,7 +8,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { FAMILIES, PLATFORMS, PRACTICE, SCENARIOS, SYSTEMS } from "../src/data.js";
+import { FAMILIES, PLATFORMS, PRACTICE, SCENARIOS, SYSTEMS, gateOf } from "../src/data.js";
 
 const ids = (list) => new Set(list.map((x) => x.id));
 
@@ -192,6 +192,67 @@ test("every journey has a line to land on", () => {
     assert.ok(s.outcome && s.outcome.length > 60, `${s.id} has no outcome sentence`);
     assert.ok(!/\d/.test(s.outcome), `${s.id} outcome hardcodes a number the page counts itself`);
   }
+});
+
+test("every system says what starts it off, from a fixed set", () => {
+  // The atlas renders this as a column, so it has to be a category. Free prose
+  // there stops being comparable across thirteen rows.
+  const allowed = new Set([
+    "a ticket",
+    "an intake form",
+    "an emailed document",
+    "a schedule",
+    "a missed call",
+  ]);
+  for (const s of SYSTEMS) {
+    assert.ok(allowed.has(s.trigger), `${s.id} has trigger "${s.trigger}"`);
+  }
+});
+
+test("every step is one of the three kinds of gate", () => {
+  for (const step of everyStep) {
+    assert.ok(
+      ["auto", "decision", "hold"].includes(gateOf(step)),
+      `${step.at} has no gate`
+    );
+  }
+});
+
+test("the gate is derived from the console, so the two cannot disagree", () => {
+  // This is why gateOf reads the markers instead of a stored field: the ledger
+  // and the console are the same claim shown twice, and a second field would
+  // eventually drift out of step with the first.
+  for (const step of everyStep) {
+    const text = step.console.join("\n");
+    const gate = gateOf(step);
+    assert.equal(gate === "hold", /^ {2}(HELD|BLOCKED)/m.test(text), `${step.at} hold`);
+    if (gate === "decision") assert.ok(/^ {2}decision/m.test(text), `${step.at} decision`);
+  }
+});
+
+test("every journey stops for a person at least once", () => {
+  for (const s of SCENARIOS) {
+    assert.ok(
+      s.steps.some((st) => gateOf(st) === "hold"),
+      `${s.id} never holds, which contradicts the headline on the page`
+    );
+  }
+});
+
+test("judgement calls are actually marked, not just claimed", () => {
+  // The marker existed on exactly one step once, which undersold the thing it
+  // was there to show. The ledger makes that visible, so it is worth pinning.
+  const calls = everyStep.filter((st) => gateOf(st) === "decision");
+  assert.ok(calls.length >= 4, `only ${calls.length} steps state a judgement call`);
+});
+
+test("the atlas adds up the same way in both directions", () => {
+  const bySystem = SYSTEMS.reduce((n, s) => n + s.platforms.length, 0);
+  const byPlatform = PLATFORMS.reduce(
+    (n, p) => n + SYSTEMS.filter((s) => s.platforms.includes(p.id)).length,
+    0
+  );
+  assert.equal(bySystem, byPlatform, "the row totals and column totals disagree");
 });
 
 test("the release rules are stated", () => {
