@@ -15,15 +15,32 @@ Pick a journey — an NDIS order, a hospital purchase order, a stockout, a fault
 plays through step by step:
 
 - **The band across the top** shows which system owns each run of steps, so handoffs are visible.
-- **The pipeline** is the sequence itself. Click any node to jump to it.
+- **The pipeline** is the sequence itself. The rail between two nodes fills as the step runs, so
+  it doubles as a playhead. Click any node to jump to it.
 - **The lanes underneath** are the platforms of record. A marker lights when that step actually
   calls out to Shopify, Gorgias, Starshipit, Formstack or Dialpad — so you can see which steps
   are integration and which are pure decision.
 - **The console** prints what the step did and, where it matters, why.
 - **The strip at the bottom** is every system in production. The ones this journey uses light up;
   the rest stay dim, because most of the work happens on other paths.
+- **At the end of a journey** it lands: what the run actually achieved, the counts behind it, the
+  design call from the last system to touch it, and the next journey.
 
-Click any system for what it does and the design call behind it.
+**Hover anything and everything related answers.** Hover a platform lane and the steps that call
+it stay lit while the rest dim, along with every system that talks to it. Hover a system and its
+steps and its platforms light instead. Without that rule these are four diagrams you
+cross-reference by eye; with it they are one instrument.
+
+Click any system for what it does and the design call behind it, or any platform for what it
+holds and how much of the operation touches it.
+
+### On the glyphs
+
+The five platform marks are drawn by hand in `src/data.js`. They are **not** those companies'
+logos, and deliberately so: the page is not allowed to fetch anything, and redrawing someone's
+trademark from memory is both legally sloppy and visually wrong. Each one depicts what the
+platform *does* in this operation — an order book, a ticket, a delivery, a form, a handset. A
+test rejects any glyph carrying its own `viewBox`, a `class`, or anything that reaches for a URL.
 
 ## Why it exists
 
@@ -78,7 +95,9 @@ tests check the data model rather than the pixels:
 - **a step can never touch a platform its system does not list** — the one that stops the diagram
   claiming a connection that is not there
 - every family has systems, every platform is used, every system explains its design call
-- every journey still shows a person in the loop
+- every journey still shows a person in the loop, and has a sentence to land on at the end
+- no console line is wider than the panel, which renders pre-formatted and would clip it
+- every glyph is self-contained: no viewBox of its own, no class, nothing fetched
 
 ## Running it
 
@@ -102,6 +121,12 @@ Then open `docs/index.html`. No server needed.
 
 It loads nothing from the network — a test asserts there is no external script, stylesheet or
 image — so it works behind a strict content policy.
+
+## Linking to a step
+
+`#po` opens that journey. `#po/4` opens it at step four. The hash is written back as you move, so
+the smallest citable unit is a step rather than the whole page — useful when the thing worth
+pointing at is one rule, not the whole operation.
 
 ## The systems
 

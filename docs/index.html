@@ -27,7 +27,7 @@
   --rust: #FF6B35;
   --rust-2: #FF9366;
   --rust-ghost: rgba(255, 107, 53, 0.13);
-  --gutter: 104px;
+  --gutter: 126px;
   --node: 34px;
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
@@ -258,8 +258,10 @@ a { color: var(--rust-2); }
   height: 2px;
   background: var(--line-2);
 }
-.step.is-first .step__rail { left: 50%; }
-.step.is-last .step__rail { right: 50%; }
+/* From this node's centre to the next one's, so filling it is progress
+   through the step rather than a bar behind the node. */
+.step__rail { left: 50%; right: -50%; }
+.step.is-last .step__rail { display: none; }
 
 .step__rail::after {
   content: "";
@@ -271,6 +273,19 @@ a { color: var(--rust-2); }
   transition: transform .5s var(--ease);
 }
 .step.is-past .step__rail::after { transform: scaleX(1); }
+
+/* The playhead. Paused by default so a step reached by clicking shows nothing
+   in flight; the class is only added while it is genuinely playing. */
+.step.is-live .step__rail::after {
+  animation: fill var(--dur, 1400ms) linear forwards;
+  animation-play-state: paused;
+}
+.steps.is-running .step.is-live .step__rail::after { animation-play-state: running; }
+
+@keyframes fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
 
 .node {
   position: relative;
@@ -326,13 +341,21 @@ a { color: var(--rust-2); }
 .step.is-live .node__label { color: var(--ink); font-weight: 500; }
 
 .node__tag {
-  font-family: var(--mono);
-  font-size: 9.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 16px;
   color: var(--dim);
   opacity: 0;
-  transition: opacity .3s;
+  transition: opacity .3s, color .3s;
+}
+.step.is-live .node__tag { color: var(--rust-2); }
+.node__tag-none {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 .step.is-live .node__tag { opacity: 1; }
 
@@ -361,18 +384,33 @@ a { color: var(--rust-2); }
 
 .lanes__row { align-items: center; height: 30px; }
 
+.glyph { flex: none; display: block; }
+
 .lanes__name {
+  appearance: none;
+  border: 0;
+  background: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
   font-family: var(--mono);
   font-size: 11px;
   letter-spacing: 0.05em;
   color: var(--dim);
-  padding-right: 16px;
-  text-align: right;
+  padding: 4px 16px 4px 0;
+  cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
   transition: color .3s;
 }
+/* The glyph must never be the thing that gets clipped: with the row justified
+   right, overflow spills left, so the gutter has to fit glyph + gap + the
+   longest platform name + the padding. */
+.lanes__name > span { overflow: hidden; text-overflow: ellipsis; }
+.lanes__name:hover { color: var(--ink); }
+.lanes__name:focus-visible { outline: 2px solid var(--rust-2); outline-offset: 2px; border-radius: 6px; }
 .lanes__row.is-used .lanes__name { color: var(--muted); }
 .lanes__row.is-live .lanes__name { color: var(--rust-2); }
 
@@ -407,6 +445,75 @@ a { color: var(--rust-2); }
   transform: scale(1.5);
   box-shadow: 0 0 0 5px var(--rust-ghost);
 }
+
+/* -------- brushing: hover anything, everything related answers */
+
+.stage.is-brushing .step:not(.is-brushed) .node__dot,
+.stage.is-brushing .step:not(.is-brushed) .node__label,
+.stage.is-brushing .step:not(.is-brushed) .step__rail,
+.stage.is-brushing .step:not(.is-brushed) .node__tag,
+.stage.is-brushing .band:not(.is-brushed),
+.stage.is-brushing .lanes__row:not(.is-brushed),
+.fams.is-brushing .chip:not(.is-brushed) {
+  opacity: 0.32;
+}
+
+.stage.is-brushing .step.is-brushed .node__dot {
+  border-color: var(--rust-2);
+  color: var(--rust-2);
+}
+.stage.is-brushing .step.is-brushed .node__label { color: var(--ink); }
+.stage.is-brushing .lanes__row.is-brushed .lanes__name { color: var(--rust-2); }
+.stage.is-brushing .band.is-brushed { color: var(--rust-2); border-color: rgba(255, 107, 53, 0.42); }
+.fams.is-brushing .chip.is-brushed {
+  color: var(--ink);
+  border-color: rgba(255, 107, 53, 0.45);
+}
+
+.stage .step, .stage .band, .stage .lanes__row, .fams .chip {
+  transition: opacity .22s var(--ease);
+}
+
+/* -------- the end of a journey */
+
+.ending {
+  margin-top: 18px;
+  padding: 18px 20px 20px;
+  border: 1px solid rgba(255, 107, 53, 0.3);
+  border-radius: 12px;
+  background: linear-gradient(180deg, var(--rust-ghost), transparent);
+  animation: rise .3s var(--ease) both;
+}
+.ending[hidden] { display: none; }
+
+.ending__k {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--rust);
+}
+.ending__out {
+  margin-top: 10px;
+  font-size: 16px;
+  color: var(--ink);
+  max-width: 62ch;
+  letter-spacing: -0.01em;
+}
+.ending__count {
+  margin-top: 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--dim);
+}
+.ending__call {
+  margin-top: 14px;
+  font-size: 13.5px;
+  color: var(--muted);
+  max-width: 68ch;
+}
+.ending__call b { color: var(--dim); font-weight: 500; }
+.ending__go { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 
 /* -------- controls */
 
@@ -643,6 +750,20 @@ a { color: var(--rust-2); }
   color: var(--rust);
 }
 
+/* Announced, never shown. */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 .foot {
   margin-top: 56px;
   padding-top: 20px;
@@ -686,7 +807,20 @@ a { color: var(--rust-2); }
   text-transform: uppercase;
   color: var(--rust);
 }
-.sheet h3 { font-size: 22px; margin-top: 8px; letter-spacing: -0.025em; }
+.sheet__head { display: flex; align-items: flex-start; gap: 14px; }
+.sheet__glyph {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--line-2);
+  border-radius: 11px;
+  color: var(--rust-2);
+  background: var(--rust-ghost);
+}
+.sheet__glyph[hidden] { display: none; }
+.sheet h3 { font-size: 22px; margin-top: 6px; letter-spacing: -0.025em; }
 .sheet__plats { font-family: var(--mono); font-size: 11.5px; color: var(--dim); margin-top: 8px; }
 .sheet h4 {
   font-family: var(--mono);
@@ -731,9 +865,11 @@ a { color: var(--rust-2); }
 /* ------------------------------------------------------------ responsive */
 
 @media (max-width: 1080px) {
-  :root { --gutter: 88px; }
+  :root { --gutter: 112px; }
   .board { grid-template-columns: minmax(0, 1fr); }
-  .console { position: static; min-height: 0; }
+  /* Keep the minimum. Below this width the console sits under the stage, so
+     letting it size to four or seven lines shifts the whole page every step. */
+  .console { position: static; }
 }
 
 @media (max-width: 720px) {
@@ -791,6 +927,17 @@ a { color: var(--rust-2); }
         </div>
       </div>
 
+      <div class="ending" id="ending" hidden>
+        <p class="ending__k">end of journey</p>
+        <p class="ending__out" id="ending-out"></p>
+        <p class="ending__count" id="ending-count"></p>
+        <p class="ending__call"><b>The call:</b> <span id="ending-call"></span></p>
+        <div class="ending__go">
+          <button class="ctl ctl--play" id="ending-next" type="button"></button>
+          <button class="ctl" id="ending-replay" type="button">Replay this one</button>
+        </div>
+      </div>
+
       <div class="controls">
         <button class="ctl" id="prev" type="button" title="Previous step (left arrow)" aria-label="Previous step">&larr;</button>
         <button class="ctl ctl--play" id="play" type="button" title="Play or pause (space)" aria-label="Play"><span id="play-icon">&#9654;</span> <span id="play-text">Play</span></button>
@@ -806,7 +953,7 @@ a { color: var(--rust-2); }
       </div>
       <div class="console__body">
         <p class="cmd" id="cmd"></p>
-        <div class="out" id="out" aria-live="polite"></div>
+        <div class="out" id="out"></div>
       </div>
       <button class="console__sys" id="console-sys" type="button">
         <span class="console__sys-k">handled by</span>
@@ -840,16 +987,23 @@ a { color: var(--rust-2); }
     </p>
   </footer>
 
+  <p class="sr" id="say" role="status" aria-live="polite"></p>
+
 </div>
 
-<dialog class="sheet" id="sheet">
+<dialog class="sheet" id="sheet" tabindex="-1" aria-labelledby="sheet-name">
   <button class="sheet__x" id="sheet-x" type="button" aria-label="Close">&times;</button>
-  <p class="sheet__fam" id="sheet-fam"></p>
-  <h3 id="sheet-name"></h3>
+  <div class="sheet__head">
+    <span class="sheet__glyph" id="sheet-glyph"></span>
+    <div>
+      <p class="sheet__fam" id="sheet-fam"></p>
+      <h3 id="sheet-name"></h3>
+    </div>
+  </div>
   <p class="sheet__plats" id="sheet-plats"></p>
-  <h4>What it does</h4>
+  <h4 id="sheet-does-k">What it does</h4>
   <p id="sheet-does"></p>
-  <h4>The call I made</h4>
+  <h4 id="sheet-call-k">The call I made</h4>
   <p id="sheet-decision"></p>
   <div id="sheet-in"></div>
 </dialog>
@@ -877,12 +1031,59 @@ a { color: var(--rust-2); }
  * coloured, so nothing else should be used.
  */
 
+/**
+ * The five systems of record.
+ *
+ * Each glyph is drawn here rather than fetched. The page loads nothing from
+ * the network, and these are original marks depicting what the platform does
+ * in this operation. None of them reproduces anyone's trademark.
+ */
 const PLATFORMS = [
-  { id: "shopify", name: "Shopify", role: "orders, catalogue, inventory" },
-  { id: "gorgias", name: "Gorgias", role: "support tickets" },
-  { id: "starshipit", name: "Starshipit", role: "shipping and labels" },
-  { id: "formstack", name: "Formstack", role: "intake forms" },
-  { id: "dialpad", name: "Dialpad", role: "calls and SMS" },
+  {
+    id: "shopify",
+    name: "Shopify",
+    role: "orders, catalogue, inventory",
+    does:
+      "The system of record. Orders, the catalogue, inventory and the customer. Most of the thirteen read or write here, which also makes it the first place to look when something is wrong.",
+    glyph:
+      "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 4L19.5 8.2L19.5 15.8L12 20L4.5 15.8L4.5 8.2Z\"/><path d=\"M4.5 8.2L12 12L19.5 8.2M12 12L12 20\"/></g>",
+  },
+  {
+    id: "gorgias",
+    name: "Gorgias",
+    role: "support tickets",
+    does:
+      "Every customer conversation, as a ticket. Drafts land here as internal notes rather than replies, which is what makes draft-first an enforceable rule instead of a promise.",
+    glyph:
+      "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 4H18A2.5 2.5 0 0 1 20.5 6.5V13.5A2.5 2.5 0 0 1 18 16H13L9 20V16H6A2.5 2.5 0 0 1 3.5 13.5V6.5A2.5 2.5 0 0 1 6 4Z\"/><path d=\"M7 8H17M7 11.5H13\"/></g>",
+  },
+  {
+    id: "starshipit",
+    name: "Starshipit",
+    role: "shipping and labels",
+    does:
+      "Carrier selection, labels and tracking. An NDIS order picks a different service here than a direct one, because the funding pays for the faster option.",
+    glyph:
+      "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2.8 15.6V8.1a1.8 1.8 0 0 1 1.8-1.8h7.9a1.8 1.8 0 0 1 1.8 1.8v1.6h3.4l3.3 4.6v1.4Z\"/><circle cx=\"7.2\" cy=\"17.4\" r=\"1.7\"/><circle cx=\"17.2\" cy=\"17.4\" r=\"1.7\"/></g>",
+  },
+  {
+    id: "formstack",
+    name: "Formstack",
+    role: "intake forms",
+    does:
+      "The intake forms NDIS orders arrive through. What comes out is a coordinator typing a description, which is why the first thing the flow does is resolve it to a real variant.",
+    glyph:
+      "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 5.5H7A2.5 2.5 0 0 0 4.5 8V18A2.5 2.5 0 0 0 7 20.5H17A2.5 2.5 0 0 0 19.5 18V8A2.5 2.5 0 0 0 17 5.5H15\"/><rect x=\"9\" y=\"3.2\" width=\"6\" height=\"4.6\" rx=\"1.6\"/><path d=\"M8 12H16M8 15.5H13\"/></g>",
+  },
+  {
+    id: "dialpad",
+    name: "Dialpad",
+    role: "calls and SMS",
+    does:
+      "Calls and SMS. Measured for thirty days before anything was built on it, and the measurement changed what got built.",
+    glyph:
+      "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"4.5\" y=\"4\" width=\"9.5\" height=\"16\" rx=\"2.5\"/><path d=\"M7.2 7.5H11.3\"/><path d=\"M16.86 8.55A3.2 3.2 0 0 1 16.86 13.45\"/><path d=\"M18.66 6.4A6 6 0 0 1 18.66 15.6\"/><circle cx=\"9.25\" cy=\"16.8\" r=\"0.95\" fill=\"currentColor\" stroke=\"none\"/></g>",
+  },
 ];
 
 const FAMILIES = [
@@ -1037,6 +1238,8 @@ const SCENARIOS = [
   {
     id: "ndis",
     title: "An NDIS order arrives",
+    outcome:
+      "The invoice went to the plan manager and the shoes went to the participant, because those two were never allowed to be the same field.",
     blurb:
       "Three different people are involved and only one of them pays. Getting that wrong sends an invoice to somebody with no authority to settle it, and it ages for six weeks before anyone notices.",
     steps: [
@@ -1134,6 +1337,8 @@ const SCENARIOS = [
   {
     id: "po",
     title: "A hospital emails a purchase order",
+    outcome:
+      "One line stopped at intake instead of at picking, which is a week earlier and a phone call cheaper.",
     blurb:
       "Every institutional customer formats theirs differently. One puts the width in its own column, another folds the size into a product code that wraps onto the next line. The formats are not going to change, so the reading has to.",
     steps: [
@@ -1218,6 +1423,8 @@ const SCENARIOS = [
   {
     id: "oos",
     title: "An item goes out of stock",
+    outcome:
+      "Nothing was promised that was not physically on a shelf, and nothing reached the customer unread.",
     blurb:
       "A size can look available while the width somebody actually needs has been gone for weeks. Width is the whole decision when the shoe has to go over an ankle brace. Every step here happens inside one system, which is rather the point of it.",
     steps: [
@@ -1289,6 +1496,8 @@ const SCENARIOS = [
   {
     id: "fault",
     title: "A customer reports a fault",
+    outcome:
+      "A replacement, tagged so it never counts as a sale, and a row in the log the quality review is built from.",
     blurb:
       "The same complaint can end in a replacement, a credit, or a request for photographs. Working out which one, consistently, is the actual job. Deciding it differently each time is how a warranty policy stops meaning anything.",
     steps: [
@@ -1382,7 +1591,7 @@ const SCENARIOS = [
 
   var calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  var state = { scenario: 0, step: 0, playing: false };
+  var state = { scenario: 0, step: 0, playing: false, watched: {} };
   var timers = [];
 
   var el = {};
@@ -1392,7 +1601,9 @@ const SCENARIOS = [
     "cmd", "out", "console-title", "console-sys", "console-sys-name",
     "fams", "practice",
     "sheet", "sheet-x", "sheet-fam", "sheet-name", "sheet-plats",
-    "sheet-does", "sheet-decision", "sheet-in",
+    "sheet-does", "sheet-decision", "sheet-in", "say",
+    "sheet-glyph", "sheet-does-k", "sheet-call-k",
+    "ending", "ending-out", "ending-count", "ending-call", "ending-next", "ending-replay",
     "play-icon", "play-text", "stat-systems", "stat-platforms",
   ].forEach(function (id) {
     el[id] = document.getElementById(id);
@@ -1420,6 +1631,24 @@ const SCENARIOS = [
 
   function later(fn, ms) {
     timers.push(setTimeout(fn, ms));
+  }
+
+  var SVGNS = "http://www.w3.org/2000/svg";
+
+  /**
+   * Build a platform glyph. The markup lives in data.js and is drawn by hand,
+   * because the page is not allowed to fetch anything and none of these may be
+   * a reproduction of the real trademark.
+   */
+  function glyphFor(id, px) {
+    var svg = document.createElementNS(SVGNS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", px || 16);
+    svg.setAttribute("height", px || 16);
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("class", "glyph");
+    svg.innerHTML = PLATFORM[id].glyph;
+    return svg;
   }
 
   function pad(n) {
@@ -1451,10 +1680,25 @@ const SCENARIOS = [
       var b = make("button", "tab", s.title);
       b.type = "button";
       b.setAttribute("role", "tab");
-      b.addEventListener("click", function () { select(i); });
+      // state.playing is read before select() runs, which is the point: a tab
+      // click used to route through goTo(0, false) and silently pause.
+      b.addEventListener("click", function () { select(i, state.playing); });
       el.tabs.appendChild(b);
     });
     el.tabs.setAttribute("role", "tablist");
+
+    // A tablist owns its own arrow keys. Without this the document handler
+    // below swallows them and Tab-then-arrow does nothing.
+    el.tabs.addEventListener("keydown", function (e) {
+      var move = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (!move) return;
+      e.preventDefault();
+      e.stopPropagation();
+      var n = el.tabs.children.length;
+      var next = (state.scenario + move + n) % n;
+      select(next, state.playing);
+      el.tabs.children[next].focus();
+    });
   }
 
   function buildFamilies() {
@@ -1470,6 +1714,10 @@ const SCENARIOS = [
         chip.type = "button";
         chip.dataset.system = sys.id;
         chip.addEventListener("click", function () { openSheet(sys.id); });
+        chip.addEventListener("mouseenter", function () { brush("system", sys.id); });
+        chip.addEventListener("mouseleave", function () { brush(null, null); });
+        chip.addEventListener("focus", function () { brush("system", sys.id); });
+        chip.addEventListener("blur", function () { brush(null, null); });
         group.appendChild(chip);
       });
 
@@ -1506,10 +1754,13 @@ const SCENARIOS = [
       var b = make("button", "band", sys.name);
       b.type = "button";
       b.style.gridColumn = (band.start + 2) + " / span " + band.span;
+      b.dataset.system = sys.id;
       b.dataset.start = String(band.start);
       b.dataset.span = String(band.span);
       b.title = sys.name;
       b.addEventListener("click", function () { openSheet(sys.id); });
+      b.addEventListener("mouseenter", function () { brush("system", sys.id); });
+      b.addEventListener("mouseleave", function () { brush(null, null); });
       el.bands.appendChild(b);
     });
 
@@ -1523,16 +1774,25 @@ const SCENARIOS = [
       node.type = "button";
       node.appendChild(make("span", "node__dot", pad(i + 1)));
       node.appendChild(make("span", "node__label", s.label));
-      node.appendChild(make(
-        "span",
-        "node__tag",
-        s.touches.length ? s.touches.map(function (p) { return PLATFORM[p].name; }).join(" + ")
-          : "no external call"
-      ));
+      var tag = make("span", "node__tag");
+      if (s.touches.length) {
+        s.touches.forEach(function (p) {
+          tag.appendChild(glyphFor(p, 13));
+        });
+      } else {
+        tag.appendChild(make("span", "node__tag-none", "no external call"));
+      }
+      node.appendChild(tag);
+      node.title = s.label + (s.touches.length
+        ? " — " + s.touches.map(function (p) { return PLATFORM[p].name; }).join(", ")
+        : " — no external call");
       node.addEventListener("click", function () { goTo(i, false); });
 
-      if (i === 0) cell.classList.add("is-first");
+      cell.dataset.i = String(i);
       if (i === steps.length - 1) cell.classList.add("is-last");
+      // The rail of cell i runs from node i to node i+1, so filling it over the
+      // step's own duration is a playhead rather than a decoration.
+      cell.style.setProperty("--dur", runtimeOf(s) + "ms");
 
       cell.appendChild(node);
       el.steps.appendChild(cell);
@@ -1542,15 +1802,66 @@ const SCENARIOS = [
     PLATFORMS.forEach(function (p) {
       var row = make("div", "lanes__row");
       row.dataset.platform = p.id;
-      row.appendChild(make("div", "lanes__name", p.name));
-      steps.forEach(function (s) {
+      var name = make("button", "lanes__name");
+      name.type = "button";
+      name.appendChild(glyphFor(p.id));
+      name.appendChild(make("span", null, p.name));
+      name.addEventListener("click", function () { openPlatform(p.id); });
+      name.addEventListener("mouseenter", function () { brush("platform", p.id); });
+      name.addEventListener("focus", function () { brush("platform", p.id); });
+      row.appendChild(name);
+      steps.forEach(function (s, i) {
         var cell = make("div", "cell");
+        cell.dataset.i = String(i);
         if (s.touches.indexOf(p.id) !== -1) cell.classList.add("is-hit");
         cell.appendChild(make("span", "cell__hit"));
         row.appendChild(cell);
       });
+      row.addEventListener("mouseleave", function () { brush(null, null); });
       el.lanes.appendChild(row);
     });
+  }
+
+  /**
+   * Hovering anything highlights everything related to it, in every one of the
+   * four views at once. Without this they are four diagrams a reader has to
+   * cross-reference by eye; with it they are one instrument.
+   */
+  function brush(kind, id) {
+    var steps = scenario().steps;
+    var lit = !!id;
+
+    var stepOn = function (s) {
+      if (!lit) return false;
+      return kind === "platform" ? s.touches.indexOf(id) !== -1 : s.system === id;
+    };
+    var systemOn = function (sid) {
+      if (!lit) return false;
+      return kind === "system" ? sid === id : SYSTEM[sid].platforms.indexOf(id) !== -1;
+    };
+    var platformOn = function (pid) {
+      if (!lit) return false;
+      return kind === "platform" ? pid === id : SYSTEM[id].platforms.indexOf(pid) !== -1;
+    };
+
+    Array.prototype.forEach.call(el.steps.querySelectorAll(".step"), function (cell) {
+      cell.classList.toggle("is-brushed", stepOn(steps[Number(cell.dataset.i)]));
+    });
+
+    Array.prototype.forEach.call(el.bands.children, function (band) {
+      band.classList.toggle("is-brushed", systemOn(band.dataset.system));
+    });
+
+    Array.prototype.forEach.call(el.lanes.children, function (row) {
+      row.classList.toggle("is-brushed", platformOn(row.dataset.platform));
+    });
+
+    Array.prototype.forEach.call(el.fams.querySelectorAll(".chip"), function (chip) {
+      chip.classList.toggle("is-brushed", systemOn(chip.dataset.system));
+    });
+
+    el.stage.classList.toggle("is-brushing", lit);
+    el.fams.classList.toggle("is-brushing", lit);
   }
 
   // --------------------------------------------------------------- painting
@@ -1574,9 +1885,11 @@ const SCENARIOS = [
     var here = state.step;
     var current = step();
 
-    Array.prototype.forEach.call(el.steps.children, function (cell, i) {
+    // Read the index off the element rather than its position among siblings.
+    // Position arithmetic silently shifts the moment anything is inserted.
+    Array.prototype.forEach.call(el.steps.children, function (cell) {
       if (!cell.classList.contains("step")) return;
-      var idx = i - 1; // the gutter holds the first slot
+      var idx = Number(cell.dataset.i);
       cell.classList.toggle("is-past", idx < here);
       cell.classList.toggle("is-live", idx === here);
       if (idx === here) keepInView(cell);
@@ -1594,9 +1907,9 @@ const SCENARIOS = [
       row.classList.toggle("is-used", used);
       row.classList.toggle("is-live", current.touches.indexOf(pid) !== -1);
 
-      Array.prototype.forEach.call(row.children, function (cell, i) {
+      Array.prototype.forEach.call(row.children, function (cell) {
         if (!cell.classList.contains("cell")) return;
-        var idx = i - 1;
+        var idx = Number(cell.dataset.i);
         cell.classList.toggle("is-past", idx < here);
         cell.classList.toggle("is-live", idx === here);
       });
@@ -1610,7 +1923,9 @@ const SCENARIOS = [
       chip.classList.toggle("is-live", id === sys.id);
     });
 
+    el.steps.classList.toggle("is-running", state.playing && !calm);
     el.counter.textContent = (here + 1) + " / " + steps.length;
+    writeHash();
     el["console-title"].textContent = "ops run --journey " + scenario().id;
     el["console-sys-name"].textContent = sys.name;
     el["console-sys"].dataset.system = sys.id;
@@ -1618,6 +1933,14 @@ const SCENARIOS = [
 
   function typeConsole() {
     var current = step();
+
+    // The console is decorative to a screen reader: forty monospaced lines a
+    // journey, streamed. It announces one sentence instead, from a live region
+    // that is not the console itself.
+    el.say.textContent =
+      "Step " + (state.step + 1) + " of " + scenario().steps.length + ", " +
+      current.label + ", handled by " + SYSTEM[current.system].name + ".";
+
     el.cmd.textContent = "step " + pad(state.step + 1) + "  " + current.label.toLowerCase();
     el.out.textContent = "";
 
@@ -1636,6 +1959,7 @@ const SCENARIOS = [
 
   function goTo(i, keepPlaying) {
     clearTimers();
+    hideEnding();
     state.step = i;
     paint();
     typeConsole();
@@ -1648,9 +1972,51 @@ const SCENARIOS = [
     var steps = scenario().steps;
     if (state.step + 1 < steps.length) {
       goTo(state.step + 1, true);
-    } else {
-      pause(); // stop at the end rather than looping into confusion
+      return;
     }
+    // The end used to be silence, which is where three quarters of the content
+    // was losing people. It offers the next journey instead.
+    pause();
+    showEnding();
+  }
+
+  function heldCount(s) {
+    return s.steps.filter(function (st) {
+      return st.console.some(function (l) { return /^ {2}(HELD|BLOCKED)\b/.test(l); });
+    }).length;
+  }
+
+  function showEnding() {
+    var s = scenario();
+    var systems = {};
+    var platforms = {};
+    s.steps.forEach(function (st) {
+      systems[st.system] = 1;
+      st.touches.forEach(function (p) { platforms[p] = 1; });
+    });
+
+    var held = heldCount(s);
+    el["ending-out"].textContent = s.outcome;
+    el["ending-count"].textContent = [
+      s.steps.length + " steps",
+      Object.keys(systems).length + (Object.keys(systems).length === 1 ? " system" : " systems"),
+      Object.keys(platforms).length + " platforms",
+      held + (held === 1 ? " step held for a person" : " steps held for a person"),
+    ].join("  ·  ");
+    el["ending-call"].textContent = SYSTEM[s.steps[s.steps.length - 1].system].decision;
+
+    state.watched[s.id] = 1;
+    var next = (state.scenario + 1) % SCENARIOS.length;
+    var seenAll = SCENARIOS.every(function (x) { return state.watched[x.id]; });
+    el["ending-next"].textContent =
+      (seenAll ? "Start again: " : "Next: ") + SCENARIOS[next].title + "  \u2192";
+    el["ending-next"].dataset.go = String(next);
+
+    el.ending.hidden = false;
+  }
+
+  function hideEnding() {
+    el.ending.hidden = true;
   }
 
   function play() {
@@ -1661,13 +2027,23 @@ const SCENARIOS = [
     el.play.setAttribute("aria-label", "Pause");
 
     // Restarting from the end is what somebody pressing play there means.
-    if (state.step >= scenario().steps.length - 1) goTo(0, true);
-    else later(advance, runtimeOf(step()));
+    if (state.step >= scenario().steps.length - 1) { goTo(0, true); return; }
+
+    // Restart the rail animation with the timer, or the bar is out of step.
+    var live = el.steps.querySelector(".step.is-live");
+    if (live) {
+      live.classList.remove("is-live");
+      void live.offsetWidth;
+      live.classList.add("is-live");
+    }
+    el.steps.classList.toggle("is-running", !calm);
+    later(advance, runtimeOf(step()));
   }
 
   function pause() {
     clearTimers();
     state.playing = false;
+    el.steps.classList.remove("is-running");
     el["play-icon"].innerHTML = "&#9654;";
     el["play-text"].textContent = "Play";
     el.play.setAttribute("aria-label", "Play");
@@ -1676,8 +2052,11 @@ const SCENARIOS = [
   function select(i, andPlay) {
     state.scenario = i;
     Array.prototype.forEach.call(el.tabs.children, function (tab, n) {
-      tab.setAttribute("aria-selected", n === i ? "true" : "false");
+      var on = n === i;
+      tab.setAttribute("aria-selected", on ? "true" : "false");
+      tab.tabIndex = on ? 0 : -1;
     });
+    hideEnding();
     el.blurb.textContent = scenario().blurb;
     buildTrack();
     goTo(0, false);
@@ -1686,19 +2065,67 @@ const SCENARIOS = [
 
   // ----------------------------------------------------------------- sheet
 
+  function fillSheet(opts) {
+    pause();
+    el["sheet-glyph"].textContent = "";
+    if (opts.glyph) el["sheet-glyph"].appendChild(glyphFor(opts.glyph, 26));
+    el["sheet-glyph"].hidden = !opts.glyph;
+    el["sheet-fam"].textContent = opts.kicker;
+    el["sheet-name"].textContent = opts.name;
+    el["sheet-plats"].textContent = opts.meta;
+    el["sheet-does-k"].textContent = opts.doesLabel;
+    el["sheet-does"].textContent = opts.does;
+    el["sheet-call-k"].textContent = opts.callLabel;
+    el["sheet-decision"].textContent = opts.call;
+    el["sheet-in"].textContent = "";
+    el["sheet-in"].className = "";
+  }
+
+  /** A platform is a thing on this page too, not just a lane label. */
+  function openPlatform(id) {
+    var p = PLATFORM[id];
+    var users = SYSTEMS.filter(function (s) { return s.platforms.indexOf(id) !== -1; });
+
+    fillSheet({
+      glyph: id,
+      kicker: "system of record",
+      name: p.name,
+      meta: p.role,
+      doesLabel: "What it holds",
+      does: p.does,
+      callLabel: "How much of the operation touches it",
+      call: users.length + " of the " + SYSTEMS.length + " systems read or write here.",
+    });
+
+    el["sheet-in"].className = "sheet__in";
+    el["sheet-in"].appendChild(make("span", "sheet__in-k", "the systems that use it"));
+    users.forEach(function (s) {
+      var b = make("button", "jump", s.name);
+      b.type = "button";
+      b.addEventListener("click", function () { openSheet(s.id); });
+      el["sheet-in"].appendChild(b);
+    });
+
+    el.sheet.showModal();
+    el.sheet.focus();
+  }
+
   function openSheet(id) {
     var sys = SYSTEM[id];
-    pause();
 
-    el["sheet-fam"].textContent = FAMILY[sys.family].name;
-    el["sheet-name"].textContent = sys.name;
-    el["sheet-plats"].textContent = sys.platforms.length
-      ? sys.platforms.map(function (p) { return PLATFORM[p].name; }).join("  ·  ")
-      : "no external platform";
-    el["sheet-does"].textContent = sys.does;
-    el["sheet-decision"].textContent = sys.decision;
+    fillSheet({
+      glyph: null,
+      kicker: FAMILY[sys.family].name,
+      name: sys.name,
+      meta: sys.platforms.length
+        ? sys.platforms.map(function (p) { return PLATFORM[p].name; }).join("  ·  ")
+        : "no external platform",
+      doesLabel: "What it does",
+      does: sys.does,
+      callLabel: "The call I made",
+      call: sys.decision,
+    });
 
-    el["sheet-in"].textContent = "";
     var appears = SCENARIOS.filter(function (s) {
       return s.steps.some(function (st) { return st.system === id; });
     });
@@ -1716,11 +2143,10 @@ const SCENARIOS = [
         });
         el["sheet-in"].appendChild(b);
       });
-    } else {
-      el["sheet-in"].className = "";
     }
 
     el.sheet.showModal();
+    el.sheet.focus();
   }
 
   // ------------------------------------------------------------------ wire
@@ -1735,6 +2161,10 @@ const SCENARIOS = [
     el.next.addEventListener("click", function () {
       goTo(Math.min(scenario().steps.length - 1, state.step + 1), false);
     });
+    el["ending-next"].addEventListener("click", function () {
+      select(Number(el["ending-next"].dataset.go), true);
+    });
+    el["ending-replay"].addEventListener("click", function () { goTo(0, true); play(); });
     el["console-sys"].addEventListener("click", function () {
       openSheet(el["console-sys"].dataset.system);
     });
@@ -1751,17 +2181,36 @@ const SCENARIOS = [
 
     document.addEventListener("keydown", function (e) {
       if (el.sheet.open) return;
+      if (el.tabs.contains(e.target)) return; // the tab strip handles its own
       if (e.key === "ArrowRight") { e.preventDefault(); el.next.click(); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); el.prev.click(); }
       else if (e.key === " " && e.target === document.body) { e.preventDefault(); el.play.click(); }
     });
   }
 
-  /** #po opens on that journey, so a link can point at one of them. */
+  /**
+   * #po opens that journey, #po/4 opens it at that step. Written back as you
+   * move, so the smallest citable unit is a step rather than the whole page.
+   */
   function requested() {
-    var want = (window.location.hash || "").replace("#", "");
-    var at = SCENARIOS.findIndex(function (s) { return s.id === want; });
-    return at < 0 ? 0 : at;
+    var parts = (window.location.hash || "").replace("#", "").split("/");
+    var at = SCENARIOS.findIndex(function (s) { return s.id === parts[0]; });
+    if (at < 0) return { scenario: 0, step: 0 };
+    var n = parseInt(parts[1], 10);
+    var last = SCENARIOS[at].steps.length - 1;
+    return { scenario: at, step: isNaN(n) ? 0 : Math.min(Math.max(n - 1, 0), last) };
+  }
+
+  function writeHash() {
+    var want = "#" + scenario().id + "/" + (state.step + 1);
+    if (window.location.hash === want) return;
+    try {
+      // replaceState, not assignment: a step should not add a history entry,
+      // and inside an iframe it must not touch the parent's history at all.
+      window.history.replaceState(null, "", want);
+    } catch (e) {
+      /* file:// in some browsers refuses this; the page works without it */
+    }
   }
 
   function start() {
@@ -1772,7 +2221,10 @@ const SCENARIOS = [
     buildFamilies();
     buildPractice();
     wire();
-    select(requested());
+
+    var want = requested();
+    select(want.scenario);
+    if (want.step) goTo(want.step, false);
 
     if (calm) return;
 

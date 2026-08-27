@@ -54,6 +54,17 @@
         </div>
       </div>
 
+      <div class="ending" id="ending" hidden>
+        <p class="ending__k">end of journey</p>
+        <p class="ending__out" id="ending-out"></p>
+        <p class="ending__count" id="ending-count"></p>
+        <p class="ending__call"><b>The call:</b> <span id="ending-call"></span></p>
+        <div class="ending__go">
+          <button class="ctl ctl--play" id="ending-next" type="button"></button>
+          <button class="ctl" id="ending-replay" type="button">Replay this one</button>
+        </div>
+      </div>
+
       <div class="controls">
         <button class="ctl" id="prev" type="button" title="Previous step (left arrow)" aria-label="Previous step">&larr;</button>
         <button class="ctl ctl--play" id="play" type="button" title="Play or pause (space)" aria-label="Play"><span id="play-icon">&#9654;</span> <span id="play-text">Play</span></button>
@@ -69,7 +80,7 @@
       </div>
       <div class="console__body">
         <p class="cmd" id="cmd"></p>
-        <div class="out" id="out" aria-live="polite"></div>
+        <div class="out" id="out"></div>
       </div>
       <button class="console__sys" id="console-sys" type="button">
         <span class="console__sys-k">handled by</span>
@@ -103,16 +114,23 @@
     </p>
   </footer>
 
+  <p class="sr" id="say" role="status" aria-live="polite"></p>
+
 </div>
 
-<dialog class="sheet" id="sheet">
+<dialog class="sheet" id="sheet" tabindex="-1" aria-labelledby="sheet-name">
   <button class="sheet__x" id="sheet-x" type="button" aria-label="Close">&times;</button>
-  <p class="sheet__fam" id="sheet-fam"></p>
-  <h3 id="sheet-name"></h3>
+  <div class="sheet__head">
+    <span class="sheet__glyph" id="sheet-glyph"></span>
+    <div>
+      <p class="sheet__fam" id="sheet-fam"></p>
+      <h3 id="sheet-name"></h3>
+    </div>
+  </div>
   <p class="sheet__plats" id="sheet-plats"></p>
-  <h4>What it does</h4>
+  <h4 id="sheet-does-k">What it does</h4>
   <p id="sheet-does"></p>
-  <h4>The call I made</h4>
+  <h4 id="sheet-call-k">The call I made</h4>
   <p id="sheet-decision"></p>
   <div id="sheet-in"></div>
 </dialog>

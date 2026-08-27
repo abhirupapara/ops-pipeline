@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 import { render } from "../scripts/build.mjs";
-import { SYSTEMS } from "../src/data.js";
+import { PLATFORMS, SYSTEMS } from "../src/data.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const built = readFileSync(join(ROOT, "docs", "index.html"), "utf8");
@@ -42,6 +42,17 @@ test("the artifact loads nothing from the network", () => {
 
 test("it is one file small enough to embed", () => {
   assert.ok(built.length < 120_000, `${built.length} bytes is heavier than it should be`);
+});
+
+test("every glyph reached the artifact", () => {
+  // The build inlines data.js as source, so the glyph appears there the way it
+  // is written: a JSON string literal, quotes escaped.
+  for (const p of PLATFORMS) {
+    assert.ok(
+      built.includes(JSON.stringify(p.glyph)),
+      `${p.id} glyph is missing from docs/index.html`
+    );
+  }
 });
 
 test("the README quotes the real system count", () => {

@@ -21,7 +21,7 @@
 
   var calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  var state = { scenario: 0, step: 0, playing: false };
+  var state = { scenario: 0, step: 0, playing: false, watched: {} };
   var timers = [];
 
   var el = {};
@@ -31,7 +31,9 @@
     "cmd", "out", "console-title", "console-sys", "console-sys-name",
     "fams", "practice",
     "sheet", "sheet-x", "sheet-fam", "sheet-name", "sheet-plats",
-    "sheet-does", "sheet-decision", "sheet-in",
+    "sheet-does", "sheet-decision", "sheet-in", "say",
+    "sheet-glyph", "sheet-does-k", "sheet-call-k",
+    "ending", "ending-out", "ending-count", "ending-call", "ending-next", "ending-replay",
     "play-icon", "play-text", "stat-systems", "stat-platforms",
   ].forEach(function (id) {
     el[id] = document.getElementById(id);
@@ -59,6 +61,24 @@
 
   function later(fn, ms) {
     timers.push(setTimeout(fn, ms));
+  }
+
+  var SVGNS = "http://www.w3.org/2000/svg";
+
+  /**
+   * Build a platform glyph. The markup lives in data.js and is drawn by hand,
+   * because the page is not allowed to fetch anything and none of these may be
+   * a reproduction of the real trademark.
+   */
+  function glyphFor(id, px) {
+    var svg = document.createElementNS(SVGNS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", px || 16);
+    svg.setAttribute("height", px || 16);
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("class", "glyph");
+    svg.innerHTML = PLATFORM[id].glyph;
+    return svg;
   }
 
   function pad(n) {
@@ -90,10 +110,25 @@
       var b = make("button", "tab", s.title);
       b.type = "button";
       b.setAttribute("role", "tab");
-      b.addEventListener("click", function () { select(i); });
+      // state.playing is read before select() runs, which is the point: a tab
+      // click used to route through goTo(0, false) and silently pause.
+      b.addEventListener("click", function () { select(i, state.playing); });
       el.tabs.appendChild(b);
     });
     el.tabs.setAttribute("role", "tablist");
+
+    // A tablist owns its own arrow keys. Without this the document handler
+    // below swallows them and Tab-then-arrow does nothing.
+    el.tabs.addEventListener("keydown", function (e) {
+      var move = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (!move) return;
+      e.preventDefault();
+      e.stopPropagation();
+      var n = el.tabs.children.length;
+      var next = (state.scenario + move + n) % n;
+      select(next, state.playing);
+      el.tabs.children[next].focus();
+    });
   }
 
   function buildFamilies() {
@@ -109,6 +144,10 @@
         chip.type = "button";
         chip.dataset.system = sys.id;
         chip.addEventListener("click", function () { openSheet(sys.id); });
+        chip.addEventListener("mouseenter", function () { brush("system", sys.id); });
+        chip.addEventListener("mouseleave", function () { brush(null, null); });
+        chip.addEventListener("focus", function () { brush("system", sys.id); });
+        chip.addEventListener("blur", function () { brush(null, null); });
         group.appendChild(chip);
       });
 
@@ -145,10 +184,13 @@
       var b = make("button", "band", sys.name);
       b.type = "button";
       b.style.gridColumn = (band.start + 2) + " / span " + band.span;
+      b.dataset.system = sys.id;
       b.dataset.start = String(band.start);
       b.dataset.span = String(band.span);
       b.title = sys.name;
       b.addEventListener("click", function () { openSheet(sys.id); });
+      b.addEventListener("mouseenter", function () { brush("system", sys.id); });
+      b.addEventListener("mouseleave", function () { brush(null, null); });
       el.bands.appendChild(b);
     });
 
@@ -162,16 +204,25 @@
       node.type = "button";
       node.appendChild(make("span", "node__dot", pad(i + 1)));
       node.appendChild(make("span", "node__label", s.label));
-      node.appendChild(make(
-        "span",
-        "node__tag",
-        s.touches.length ? s.touches.map(function (p) { return PLATFORM[p].name; }).join(" + ")
-          : "no external call"
-      ));
+      var tag = make("span", "node__tag");
+      if (s.touches.length) {
+        s.touches.forEach(function (p) {
+          tag.appendChild(glyphFor(p, 13));
+        });
+      } else {
+        tag.appendChild(make("span", "node__tag-none", "no external call"));
+      }
+      node.appendChild(tag);
+      node.title = s.label + (s.touches.length
+        ? " — " + s.touches.map(function (p) { return PLATFORM[p].name; }).join(", ")
+        : " — no external call");
       node.addEventListener("click", function () { goTo(i, false); });
 
-      if (i === 0) cell.classList.add("is-first");
+      cell.dataset.i = String(i);
       if (i === steps.length - 1) cell.classList.add("is-last");
+      // The rail of cell i runs from node i to node i+1, so filling it over the
+      // step's own duration is a playhead rather than a decoration.
+      cell.style.setProperty("--dur", runtimeOf(s) + "ms");
 
       cell.appendChild(node);
       el.steps.appendChild(cell);
@@ -181,15 +232,66 @@
     PLATFORMS.forEach(function (p) {
       var row = make("div", "lanes__row");
       row.dataset.platform = p.id;
-      row.appendChild(make("div", "lanes__name", p.name));
-      steps.forEach(function (s) {
+      var name = make("button", "lanes__name");
+      name.type = "button";
+      name.appendChild(glyphFor(p.id));
+      name.appendChild(make("span", null, p.name));
+      name.addEventListener("click", function () { openPlatform(p.id); });
+      name.addEventListener("mouseenter", function () { brush("platform", p.id); });
+      name.addEventListener("focus", function () { brush("platform", p.id); });
+      row.appendChild(name);
+      steps.forEach(function (s, i) {
         var cell = make("div", "cell");
+        cell.dataset.i = String(i);
         if (s.touches.indexOf(p.id) !== -1) cell.classList.add("is-hit");
         cell.appendChild(make("span", "cell__hit"));
         row.appendChild(cell);
       });
+      row.addEventListener("mouseleave", function () { brush(null, null); });
       el.lanes.appendChild(row);
     });
+  }
+
+  /**
+   * Hovering anything highlights everything related to it, in every one of the
+   * four views at once. Without this they are four diagrams a reader has to
+   * cross-reference by eye; with it they are one instrument.
+   */
+  function brush(kind, id) {
+    var steps = scenario().steps;
+    var lit = !!id;
+
+    var stepOn = function (s) {
+      if (!lit) return false;
+      return kind === "platform" ? s.touches.indexOf(id) !== -1 : s.system === id;
+    };
+    var systemOn = function (sid) {
+      if (!lit) return false;
+      return kind === "system" ? sid === id : SYSTEM[sid].platforms.indexOf(id) !== -1;
+    };
+    var platformOn = function (pid) {
+      if (!lit) return false;
+      return kind === "platform" ? pid === id : SYSTEM[id].platforms.indexOf(pid) !== -1;
+    };
+
+    Array.prototype.forEach.call(el.steps.querySelectorAll(".step"), function (cell) {
+      cell.classList.toggle("is-brushed", stepOn(steps[Number(cell.dataset.i)]));
+    });
+
+    Array.prototype.forEach.call(el.bands.children, function (band) {
+      band.classList.toggle("is-brushed", systemOn(band.dataset.system));
+    });
+
+    Array.prototype.forEach.call(el.lanes.children, function (row) {
+      row.classList.toggle("is-brushed", platformOn(row.dataset.platform));
+    });
+
+    Array.prototype.forEach.call(el.fams.querySelectorAll(".chip"), function (chip) {
+      chip.classList.toggle("is-brushed", systemOn(chip.dataset.system));
+    });
+
+    el.stage.classList.toggle("is-brushing", lit);
+    el.fams.classList.toggle("is-brushing", lit);
   }
 
   // --------------------------------------------------------------- painting
@@ -213,9 +315,11 @@
     var here = state.step;
     var current = step();
 
-    Array.prototype.forEach.call(el.steps.children, function (cell, i) {
+    // Read the index off the element rather than its position among siblings.
+    // Position arithmetic silently shifts the moment anything is inserted.
+    Array.prototype.forEach.call(el.steps.children, function (cell) {
       if (!cell.classList.contains("step")) return;
-      var idx = i - 1; // the gutter holds the first slot
+      var idx = Number(cell.dataset.i);
       cell.classList.toggle("is-past", idx < here);
       cell.classList.toggle("is-live", idx === here);
       if (idx === here) keepInView(cell);
@@ -233,9 +337,9 @@
       row.classList.toggle("is-used", used);
       row.classList.toggle("is-live", current.touches.indexOf(pid) !== -1);
 
-      Array.prototype.forEach.call(row.children, function (cell, i) {
+      Array.prototype.forEach.call(row.children, function (cell) {
         if (!cell.classList.contains("cell")) return;
-        var idx = i - 1;
+        var idx = Number(cell.dataset.i);
         cell.classList.toggle("is-past", idx < here);
         cell.classList.toggle("is-live", idx === here);
       });
@@ -249,7 +353,9 @@
       chip.classList.toggle("is-live", id === sys.id);
     });
 
+    el.steps.classList.toggle("is-running", state.playing && !calm);
     el.counter.textContent = (here + 1) + " / " + steps.length;
+    writeHash();
     el["console-title"].textContent = "ops run --journey " + scenario().id;
     el["console-sys-name"].textContent = sys.name;
     el["console-sys"].dataset.system = sys.id;
@@ -257,6 +363,14 @@
 
   function typeConsole() {
     var current = step();
+
+    // The console is decorative to a screen reader: forty monospaced lines a
+    // journey, streamed. It announces one sentence instead, from a live region
+    // that is not the console itself.
+    el.say.textContent =
+      "Step " + (state.step + 1) + " of " + scenario().steps.length + ", " +
+      current.label + ", handled by " + SYSTEM[current.system].name + ".";
+
     el.cmd.textContent = "step " + pad(state.step + 1) + "  " + current.label.toLowerCase();
     el.out.textContent = "";
 
@@ -275,6 +389,7 @@
 
   function goTo(i, keepPlaying) {
     clearTimers();
+    hideEnding();
     state.step = i;
     paint();
     typeConsole();
@@ -287,9 +402,51 @@
     var steps = scenario().steps;
     if (state.step + 1 < steps.length) {
       goTo(state.step + 1, true);
-    } else {
-      pause(); // stop at the end rather than looping into confusion
+      return;
     }
+    // The end used to be silence, which is where three quarters of the content
+    // was losing people. It offers the next journey instead.
+    pause();
+    showEnding();
+  }
+
+  function heldCount(s) {
+    return s.steps.filter(function (st) {
+      return st.console.some(function (l) { return /^ {2}(HELD|BLOCKED)\b/.test(l); });
+    }).length;
+  }
+
+  function showEnding() {
+    var s = scenario();
+    var systems = {};
+    var platforms = {};
+    s.steps.forEach(function (st) {
+      systems[st.system] = 1;
+      st.touches.forEach(function (p) { platforms[p] = 1; });
+    });
+
+    var held = heldCount(s);
+    el["ending-out"].textContent = s.outcome;
+    el["ending-count"].textContent = [
+      s.steps.length + " steps",
+      Object.keys(systems).length + (Object.keys(systems).length === 1 ? " system" : " systems"),
+      Object.keys(platforms).length + " platforms",
+      held + (held === 1 ? " step held for a person" : " steps held for a person"),
+    ].join("  ·  ");
+    el["ending-call"].textContent = SYSTEM[s.steps[s.steps.length - 1].system].decision;
+
+    state.watched[s.id] = 1;
+    var next = (state.scenario + 1) % SCENARIOS.length;
+    var seenAll = SCENARIOS.every(function (x) { return state.watched[x.id]; });
+    el["ending-next"].textContent =
+      (seenAll ? "Start again: " : "Next: ") + SCENARIOS[next].title + "  \u2192";
+    el["ending-next"].dataset.go = String(next);
+
+    el.ending.hidden = false;
+  }
+
+  function hideEnding() {
+    el.ending.hidden = true;
   }
 
   function play() {
@@ -300,13 +457,23 @@
     el.play.setAttribute("aria-label", "Pause");
 
     // Restarting from the end is what somebody pressing play there means.
-    if (state.step >= scenario().steps.length - 1) goTo(0, true);
-    else later(advance, runtimeOf(step()));
+    if (state.step >= scenario().steps.length - 1) { goTo(0, true); return; }
+
+    // Restart the rail animation with the timer, or the bar is out of step.
+    var live = el.steps.querySelector(".step.is-live");
+    if (live) {
+      live.classList.remove("is-live");
+      void live.offsetWidth;
+      live.classList.add("is-live");
+    }
+    el.steps.classList.toggle("is-running", !calm);
+    later(advance, runtimeOf(step()));
   }
 
   function pause() {
     clearTimers();
     state.playing = false;
+    el.steps.classList.remove("is-running");
     el["play-icon"].innerHTML = "&#9654;";
     el["play-text"].textContent = "Play";
     el.play.setAttribute("aria-label", "Play");
@@ -315,8 +482,11 @@
   function select(i, andPlay) {
     state.scenario = i;
     Array.prototype.forEach.call(el.tabs.children, function (tab, n) {
-      tab.setAttribute("aria-selected", n === i ? "true" : "false");
+      var on = n === i;
+      tab.setAttribute("aria-selected", on ? "true" : "false");
+      tab.tabIndex = on ? 0 : -1;
     });
+    hideEnding();
     el.blurb.textContent = scenario().blurb;
     buildTrack();
     goTo(0, false);
@@ -325,19 +495,67 @@
 
   // ----------------------------------------------------------------- sheet
 
+  function fillSheet(opts) {
+    pause();
+    el["sheet-glyph"].textContent = "";
+    if (opts.glyph) el["sheet-glyph"].appendChild(glyphFor(opts.glyph, 26));
+    el["sheet-glyph"].hidden = !opts.glyph;
+    el["sheet-fam"].textContent = opts.kicker;
+    el["sheet-name"].textContent = opts.name;
+    el["sheet-plats"].textContent = opts.meta;
+    el["sheet-does-k"].textContent = opts.doesLabel;
+    el["sheet-does"].textContent = opts.does;
+    el["sheet-call-k"].textContent = opts.callLabel;
+    el["sheet-decision"].textContent = opts.call;
+    el["sheet-in"].textContent = "";
+    el["sheet-in"].className = "";
+  }
+
+  /** A platform is a thing on this page too, not just a lane label. */
+  function openPlatform(id) {
+    var p = PLATFORM[id];
+    var users = SYSTEMS.filter(function (s) { return s.platforms.indexOf(id) !== -1; });
+
+    fillSheet({
+      glyph: id,
+      kicker: "system of record",
+      name: p.name,
+      meta: p.role,
+      doesLabel: "What it holds",
+      does: p.does,
+      callLabel: "How much of the operation touches it",
+      call: users.length + " of the " + SYSTEMS.length + " systems read or write here.",
+    });
+
+    el["sheet-in"].className = "sheet__in";
+    el["sheet-in"].appendChild(make("span", "sheet__in-k", "the systems that use it"));
+    users.forEach(function (s) {
+      var b = make("button", "jump", s.name);
+      b.type = "button";
+      b.addEventListener("click", function () { openSheet(s.id); });
+      el["sheet-in"].appendChild(b);
+    });
+
+    el.sheet.showModal();
+    el.sheet.focus();
+  }
+
   function openSheet(id) {
     var sys = SYSTEM[id];
-    pause();
 
-    el["sheet-fam"].textContent = FAMILY[sys.family].name;
-    el["sheet-name"].textContent = sys.name;
-    el["sheet-plats"].textContent = sys.platforms.length
-      ? sys.platforms.map(function (p) { return PLATFORM[p].name; }).join("  ·  ")
-      : "no external platform";
-    el["sheet-does"].textContent = sys.does;
-    el["sheet-decision"].textContent = sys.decision;
+    fillSheet({
+      glyph: null,
+      kicker: FAMILY[sys.family].name,
+      name: sys.name,
+      meta: sys.platforms.length
+        ? sys.platforms.map(function (p) { return PLATFORM[p].name; }).join("  ·  ")
+        : "no external platform",
+      doesLabel: "What it does",
+      does: sys.does,
+      callLabel: "The call I made",
+      call: sys.decision,
+    });
 
-    el["sheet-in"].textContent = "";
     var appears = SCENARIOS.filter(function (s) {
       return s.steps.some(function (st) { return st.system === id; });
     });
@@ -355,11 +573,10 @@
         });
         el["sheet-in"].appendChild(b);
       });
-    } else {
-      el["sheet-in"].className = "";
     }
 
     el.sheet.showModal();
+    el.sheet.focus();
   }
 
   // ------------------------------------------------------------------ wire
@@ -374,6 +591,10 @@
     el.next.addEventListener("click", function () {
       goTo(Math.min(scenario().steps.length - 1, state.step + 1), false);
     });
+    el["ending-next"].addEventListener("click", function () {
+      select(Number(el["ending-next"].dataset.go), true);
+    });
+    el["ending-replay"].addEventListener("click", function () { goTo(0, true); play(); });
     el["console-sys"].addEventListener("click", function () {
       openSheet(el["console-sys"].dataset.system);
     });
@@ -390,17 +611,36 @@
 
     document.addEventListener("keydown", function (e) {
       if (el.sheet.open) return;
+      if (el.tabs.contains(e.target)) return; // the tab strip handles its own
       if (e.key === "ArrowRight") { e.preventDefault(); el.next.click(); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); el.prev.click(); }
       else if (e.key === " " && e.target === document.body) { e.preventDefault(); el.play.click(); }
     });
   }
 
-  /** #po opens on that journey, so a link can point at one of them. */
+  /**
+   * #po opens that journey, #po/4 opens it at that step. Written back as you
+   * move, so the smallest citable unit is a step rather than the whole page.
+   */
   function requested() {
-    var want = (window.location.hash || "").replace("#", "");
-    var at = SCENARIOS.findIndex(function (s) { return s.id === want; });
-    return at < 0 ? 0 : at;
+    var parts = (window.location.hash || "").replace("#", "").split("/");
+    var at = SCENARIOS.findIndex(function (s) { return s.id === parts[0]; });
+    if (at < 0) return { scenario: 0, step: 0 };
+    var n = parseInt(parts[1], 10);
+    var last = SCENARIOS[at].steps.length - 1;
+    return { scenario: at, step: isNaN(n) ? 0 : Math.min(Math.max(n - 1, 0), last) };
+  }
+
+  function writeHash() {
+    var want = "#" + scenario().id + "/" + (state.step + 1);
+    if (window.location.hash === want) return;
+    try {
+      // replaceState, not assignment: a step should not add a history entry,
+      // and inside an iframe it must not touch the parent's history at all.
+      window.history.replaceState(null, "", want);
+    } catch (e) {
+      /* file:// in some browsers refuses this; the page works without it */
+    }
   }
 
   function start() {
@@ -411,7 +651,10 @@
     buildFamilies();
     buildPractice();
     wire();
-    select(requested());
+
+    var want = requested();
+    select(want.scenario);
+    if (want.step) goTo(want.step, false);
 
     if (calm) return;
 

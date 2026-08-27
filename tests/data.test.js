@@ -162,6 +162,38 @@ test("every journey ends somewhere a person can see", () => {
   }
 });
 
+test("every platform carries a description and a glyph", () => {
+  for (const p of PLATFORMS) {
+    assert.ok(p.role.length > 5, `${p.id} has no role`);
+    assert.ok(p.does.length > 60, `${p.id} does not say what it holds`);
+    assert.ok(p.glyph && p.glyph.length > 40, `${p.id} has no glyph`);
+  }
+});
+
+test("glyphs are self-contained and sized by the page, not by themselves", () => {
+  // They are dropped into a 24x24 wrapper the renderer owns. Its own viewBox
+  // would silently override that, and anything reaching out to a URL breaks the
+  // no-network guarantee the whole artifact rests on. (width= is fine here: it
+  // belongs to a rect, not to a wrapper the glyph does not get to declare.)
+  for (const p of PLATFORMS) {
+    for (const banned of ["<svg", "viewBox", "href", "url(", "<image", "<script", "<style", "class="]) {
+      assert.ok(!p.glyph.includes(banned), `${p.id} glyph contains "${banned}"`);
+    }
+    assert.ok(p.glyph.startsWith("<g "), `${p.id} glyph should be one group`);
+    assert.ok(p.glyph.trimEnd().endsWith("</g>"), `${p.id} glyph is not closed`);
+    assert.ok(p.glyph.includes("currentColor"), `${p.id} glyph will not inherit colour`);
+  }
+});
+
+test("every journey has a line to land on", () => {
+  // The end card is the only place most people will read a design decision.
+  // Without this it shows an empty box at the moment it has their attention.
+  for (const s of SCENARIOS) {
+    assert.ok(s.outcome && s.outcome.length > 60, `${s.id} has no outcome sentence`);
+    assert.ok(!/\d/.test(s.outcome), `${s.id} outcome hardcodes a number the page counts itself`);
+  }
+});
+
 test("the release rules are stated", () => {
   assert.ok(PRACTICE.length >= 3);
   for (const rule of PRACTICE) assert.ok(rule.length > 30, `"${rule}" says too little`);

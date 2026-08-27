@@ -20,12 +20,59 @@
  * coloured, so nothing else should be used.
  */
 
+/**
+ * The five systems of record.
+ *
+ * Each glyph is drawn here rather than fetched. The page loads nothing from
+ * the network, and these are original marks depicting what the platform does
+ * in this operation. None of them reproduces anyone's trademark.
+ */
 export const PLATFORMS = [
-  { id: "shopify", name: "Shopify", role: "orders, catalogue, inventory" },
-  { id: "gorgias", name: "Gorgias", role: "support tickets" },
-  { id: "starshipit", name: "Starshipit", role: "shipping and labels" },
-  { id: "formstack", name: "Formstack", role: "intake forms" },
-  { id: "dialpad", name: "Dialpad", role: "calls and SMS" },
+  {
+    id: "shopify",
+    name: "Shopify",
+    role: "orders, catalogue, inventory",
+    does:
+      "The system of record. Orders, the catalogue, inventory and the customer. Most of the thirteen read or write here, which also makes it the first place to look when something is wrong.",
+    glyph:
+      "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 4L19.5 8.2L19.5 15.8L12 20L4.5 15.8L4.5 8.2Z\"/><path d=\"M4.5 8.2L12 12L19.5 8.2M12 12L12 20\"/></g>",
+  },
+  {
+    id: "gorgias",
+    name: "Gorgias",
+    role: "support tickets",
+    does:
+      "Every customer conversation, as a ticket. Drafts land here as internal notes rather than replies, which is what makes draft-first an enforceable rule instead of a promise.",
+    glyph:
+      "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 4H18A2.5 2.5 0 0 1 20.5 6.5V13.5A2.5 2.5 0 0 1 18 16H13L9 20V16H6A2.5 2.5 0 0 1 3.5 13.5V6.5A2.5 2.5 0 0 1 6 4Z\"/><path d=\"M7 8H17M7 11.5H13\"/></g>",
+  },
+  {
+    id: "starshipit",
+    name: "Starshipit",
+    role: "shipping and labels",
+    does:
+      "Carrier selection, labels and tracking. An NDIS order picks a different service here than a direct one, because the funding pays for the faster option.",
+    glyph:
+      "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2.8 15.6V8.1a1.8 1.8 0 0 1 1.8-1.8h7.9a1.8 1.8 0 0 1 1.8 1.8v1.6h3.4l3.3 4.6v1.4Z\"/><circle cx=\"7.2\" cy=\"17.4\" r=\"1.7\"/><circle cx=\"17.2\" cy=\"17.4\" r=\"1.7\"/></g>",
+  },
+  {
+    id: "formstack",
+    name: "Formstack",
+    role: "intake forms",
+    does:
+      "The intake forms NDIS orders arrive through. What comes out is a coordinator typing a description, which is why the first thing the flow does is resolve it to a real variant.",
+    glyph:
+      "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 5.5H7A2.5 2.5 0 0 0 4.5 8V18A2.5 2.5 0 0 0 7 20.5H17A2.5 2.5 0 0 0 19.5 18V8A2.5 2.5 0 0 0 17 5.5H15\"/><rect x=\"9\" y=\"3.2\" width=\"6\" height=\"4.6\" rx=\"1.6\"/><path d=\"M8 12H16M8 15.5H13\"/></g>",
+  },
+  {
+    id: "dialpad",
+    name: "Dialpad",
+    role: "calls and SMS",
+    does:
+      "Calls and SMS. Measured for thirty days before anything was built on it, and the measurement changed what got built.",
+    glyph:
+      "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"4.5\" y=\"4\" width=\"9.5\" height=\"16\" rx=\"2.5\"/><path d=\"M7.2 7.5H11.3\"/><path d=\"M16.86 8.55A3.2 3.2 0 0 1 16.86 13.45\"/><path d=\"M18.66 6.4A6 6 0 0 1 18.66 15.6\"/><circle cx=\"9.25\" cy=\"16.8\" r=\"0.95\" fill=\"currentColor\" stroke=\"none\"/></g>",
+  },
 ];
 
 export const FAMILIES = [
@@ -180,6 +227,8 @@ export const SCENARIOS = [
   {
     id: "ndis",
     title: "An NDIS order arrives",
+    outcome:
+      "The invoice went to the plan manager and the shoes went to the participant, because those two were never allowed to be the same field.",
     blurb:
       "Three different people are involved and only one of them pays. Getting that wrong sends an invoice to somebody with no authority to settle it, and it ages for six weeks before anyone notices.",
     steps: [
@@ -277,6 +326,8 @@ export const SCENARIOS = [
   {
     id: "po",
     title: "A hospital emails a purchase order",
+    outcome:
+      "One line stopped at intake instead of at picking, which is a week earlier and a phone call cheaper.",
     blurb:
       "Every institutional customer formats theirs differently. One puts the width in its own column, another folds the size into a product code that wraps onto the next line. The formats are not going to change, so the reading has to.",
     steps: [
@@ -361,6 +412,8 @@ export const SCENARIOS = [
   {
     id: "oos",
     title: "An item goes out of stock",
+    outcome:
+      "Nothing was promised that was not physically on a shelf, and nothing reached the customer unread.",
     blurb:
       "A size can look available while the width somebody actually needs has been gone for weeks. Width is the whole decision when the shoe has to go over an ankle brace. Every step here happens inside one system, which is rather the point of it.",
     steps: [
@@ -432,6 +485,8 @@ export const SCENARIOS = [
   {
     id: "fault",
     title: "A customer reports a fault",
+    outcome:
+      "A replacement, tagged so it never counts as a sale, and a row in the log the quality review is built from.",
     blurb:
       "The same complaint can end in a replacement, a credit, or a request for photographs. Working out which one, consistently, is the actual job. Deciding it differently each time is how a warranty policy stops meaning anything.",
     steps: [
