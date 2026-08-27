@@ -1,0 +1,173 @@
+/**
+ * The page is generated entirely from src/data.js, so a typo there does not
+ * throw — it quietly draws a dead node, a band with no name, or a lane marker
+ * under a platform the system never talks to. These tests turn each of those
+ * into a build failure instead.
+ */
+
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { FAMILIES, PLATFORMS, PRACTICE, SCENARIOS, SYSTEMS } from "../src/data.js";
+
+const ids = (list) => new Set(list.map((x) => x.id));
+
+const SYSTEM_IDS = ids(SYSTEMS);
+const PLATFORM_IDS = ids(PLATFORMS);
+const FAMILY_IDS = ids(FAMILIES);
+
+const everyStep = SCENARIOS.flatMap((s) =>
+  s.steps.map((step, i) => ({ ...step, at: `${s.id}[${i}] ${step.label}` }))
+);
+
+test("ids are unique in every list", () => {
+  for (const [name, list] of Object.entries({ SYSTEMS, PLATFORMS, FAMILIES, SCENARIOS })) {
+    assert.equal(ids(list).size, list.length, `${name} has a duplicate id`);
+  }
+});
+
+test("every system belongs to a family that exists", () => {
+  for (const s of SYSTEMS) {
+    assert.ok(FAMILY_IDS.has(s.family), `${s.id} claims family "${s.family}"`);
+  }
+});
+
+test("every system names platforms that exist", () => {
+  for (const s of SYSTEMS) {
+    for (const p of s.platforms) {
+      assert.ok(PLATFORM_IDS.has(p), `${s.id} claims platform "${p}"`);
+    }
+  }
+});
+
+test("every step is handled by a system that exists", () => {
+  for (const step of everyStep) {
+    assert.ok(SYSTEM_IDS.has(step.system), `${step.at} names system "${step.system}"`);
+  }
+});
+
+test("every step touches platforms that exist", () => {
+  for (const step of everyStep) {
+    for (const p of step.touches) {
+      assert.ok(PLATFORM_IDS.has(p), `${step.at} touches platform "${p}"`);
+    }
+  }
+});
+
+test("a step never touches a platform its system does not use", () => {
+  // The lane markers are drawn from `touches`. Without this, a scenario could
+  // draw a system calling something it has no connection to, which is the kind
+  // of detail that gets picked apart in an interview.
+  const declared = new Map(SYSTEMS.map((s) => [s.id, new Set(s.platforms)]));
+  for (const step of everyStep) {
+    for (const p of step.touches) {
+      assert.ok(
+        declared.get(step.system).has(p),
+        `${step.at} touches ${p}, but ${step.system} does not list it`
+      );
+    }
+  }
+});
+
+test("every family has at least one system", () => {
+  for (const f of FAMILIES) {
+    assert.ok(
+      SYSTEMS.some((s) => s.family === f.id),
+      `family "${f.id}" has no systems, so it renders as an empty column`
+    );
+  }
+});
+
+test("every platform is used by at least one system", () => {
+  for (const p of PLATFORMS) {
+    assert.ok(
+      SYSTEMS.some((s) => s.platforms.includes(p.id)),
+      `platform "${p.id}" is never used, so its lane is always dead`
+    );
+  }
+});
+
+test("every system explains what it does and what was decided", () => {
+  for (const s of SYSTEMS) {
+    assert.ok(s.name.length > 3, `${s.id} has no readable name`);
+    assert.ok(s.does.length > 40, `${s.id} does not say what it does`);
+    assert.ok(s.decision.length > 40, `${s.id} does not say what call was made`);
+  }
+});
+
+test("every scenario is long enough to be a journey", () => {
+  for (const s of SCENARIOS) {
+    assert.ok(s.title.length > 5, `${s.id} has no title`);
+    assert.ok(s.blurb.length > 60, `${s.id} does not say why it matters`);
+    assert.ok(s.steps.length >= 4, `${s.id} has only ${s.steps.length} steps`);
+  }
+});
+
+test("every step opens with a command line and prints something", () => {
+  for (const step of everyStep) {
+    assert.ok(step.label.length > 2, `${step.at} has no label`);
+    assert.ok(step.console.length >= 3, `${step.at} prints almost nothing`);
+    assert.ok(step.console[0].startsWith("> "), `${step.at} does not open with a command`);
+  }
+});
+
+test("every console line is a command, a field or a marker", () => {
+  // Indentation carries meaning here: nothing at the margin, fields at four,
+  // results at two. Without the convention there is no way to tell a field
+  // called "form" from a marker called "ok", and the colouring guesses.
+  for (const step of everyStep) {
+    for (const line of step.console) {
+      if (line === "") continue;
+      assert.ok(
+        /^> \S/.test(line) || /^ {4}\S/.test(line) || /^ {2}\S/.test(line),
+        `${step.at} has a line at an indent that means nothing: "${line}"`
+      );
+    }
+  }
+});
+
+test("console output only uses the markers the page can colour", () => {
+  // src/app.js maps the opening word of a result line to a colour. Anything
+  // else renders as plain body text, which reads as an oversight.
+  const known = new Set(["ok", "note", "decision", "BLOCKED", "HELD"]);
+  for (const step of everyStep) {
+    for (const line of step.console) {
+      if (!/^ {2}\S/.test(line)) continue;
+      const word = line.trim().split(/\s+/)[0];
+      assert.ok(known.has(word), `${step.at} uses unknown marker "${word}"`);
+    }
+  }
+});
+
+test("no console line is wider than the panel", () => {
+  // The console renders pre-formatted so the columns line up, which means a
+  // long line does not wrap, it disappears off the right edge. The width is
+  // set in CSS against this number.
+  for (const step of everyStep) {
+    for (const line of step.console) {
+      assert.ok(line.length <= 52, `${step.at} has a ${line.length} char line: "${line}"`);
+    }
+  }
+});
+
+test("every journey ends somewhere a person can see", () => {
+  // The whole operating rule is that nothing reaches a customer unattended.
+  // If a journey ever stops saying so, the claim on the page stops being true.
+  for (const s of SCENARIOS) {
+    const text = s.steps.flatMap((step) => step.console).join("\n");
+    assert.ok(
+      /HELD|drafted|draft|BLOCKED|internal note/i.test(text),
+      `${s.id} never shows a person in the loop`
+    );
+  }
+});
+
+test("the release rules are stated", () => {
+  assert.ok(PRACTICE.length >= 3);
+  for (const rule of PRACTICE) assert.ok(rule.length > 30, `"${rule}" says too little`);
+});
+
+test("the system count matches what the page claims", () => {
+  // The header reads this at runtime, but the README quotes it as prose.
+  assert.equal(SYSTEMS.length, 13);
+});

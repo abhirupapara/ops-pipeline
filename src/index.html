@@ -1,0 +1,124 @@
+<!doctype html>
+<!--
+  Source template. `npm run build` inlines the CSS and JS from this folder and
+  writes the single-file artifact to docs/index.html.
+
+  The placeholders below are replaced verbatim by scripts/build.mjs.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ecommerce operations pipeline</title>
+<meta name="description" content="An interactive walk through thirteen production systems that run an Australian disability footwear retailer. Synthetic data throughout.">
+<style>
+<!--STYLES-->
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <header class="head">
+    <p class="eyebrow">Abhishek Rupapara &middot; ecommerce operations</p>
+    <h1>Thirteen systems, four journeys.</h1>
+    <p class="lede">
+      Every one of these runs in production for an Australian disability and mobility footwear
+      retailer. Pick a journey and watch the work move through them.
+    </p>
+    <ul class="stats">
+      <li><b id="stat-systems">13</b><span>systems in production</span></li>
+      <li><b id="stat-platforms">5</b><span>platforms of record</span></li>
+      <li><b>~17k</b><span>lines of Python</span></li>
+      <li><b>0</b><span>send without a person</span></li>
+    </ul>
+    <p class="note">
+      Structure is real. Every value below is invented &mdash; no customer, clinic, order or plan
+      manager from the business appears anywhere in this project.
+    </p>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="Journeys"></nav>
+
+  <p class="blurb" id="blurb"></p>
+
+  <div class="board">
+
+    <section class="stage" id="stage" aria-label="Pipeline">
+      <div class="track" id="track">
+        <div class="bands" id="bands" role="list" aria-label="Systems in this journey"></div>
+        <div class="steps" id="steps"></div>
+        <div class="lanes" aria-hidden="true">
+          <p class="lanes__title">platforms touched</p>
+          <div id="lanes"></div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="ctl" id="prev" type="button" title="Previous step (left arrow)" aria-label="Previous step">&larr;</button>
+        <button class="ctl ctl--play" id="play" type="button" title="Play or pause (space)" aria-label="Play"><span id="play-icon">&#9654;</span> <span id="play-text">Play</span></button>
+        <button class="ctl" id="next" type="button" title="Next step (right arrow)" aria-label="Next step">&rarr;</button>
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+    </section>
+
+    <section class="console" aria-label="Step detail">
+      <div class="console__bar">
+        <span class="dots"><i></i><i></i><i></i></span>
+        <span class="console__title" id="console-title">ops</span>
+      </div>
+      <div class="console__body">
+        <p class="cmd" id="cmd"></p>
+        <div class="out" id="out" aria-live="polite"></div>
+      </div>
+      <button class="console__sys" id="console-sys" type="button">
+        <span class="console__sys-k">handled by</span>
+        <span class="console__sys-v" id="console-sys-name"></span>
+        <span class="console__sys-more">read the call &rarr;</span>
+      </button>
+    </section>
+
+  </div>
+
+  <section class="systems" aria-label="All systems">
+    <div class="systems__head">
+      <h2>Everything that runs</h2>
+      <p class="legend">
+        <span class="key key--on"></span> used in this journey
+        <span class="key key--off"></span> runs elsewhere
+      </p>
+    </div>
+    <div class="fams" id="fams"></div>
+  </section>
+
+  <section class="practice" aria-label="Release rules">
+    <h2>Rules every one of them follows</h2>
+    <ol id="practice"></ol>
+  </section>
+
+  <footer class="foot">
+    <p>
+      Built by Abhishek Rupapara.
+      <a href="https://github.com/abhirupapara" rel="noopener">github.com/abhirupapara</a>
+    </p>
+  </footer>
+
+</div>
+
+<dialog class="sheet" id="sheet">
+  <button class="sheet__x" id="sheet-x" type="button" aria-label="Close">&times;</button>
+  <p class="sheet__fam" id="sheet-fam"></p>
+  <h3 id="sheet-name"></h3>
+  <p class="sheet__plats" id="sheet-plats"></p>
+  <h4>What it does</h4>
+  <p id="sheet-does"></p>
+  <h4>The call I made</h4>
+  <p id="sheet-decision"></p>
+  <div id="sheet-in"></div>
+</dialog>
+
+<script>
+<!--SCRIPT-->
+</script>
+</body>
+</html>

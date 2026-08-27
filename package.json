@@ -1,0 +1,13 @@
+{
+  "name": "ops-pipeline",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "An interactive walk through thirteen production systems that run an ecommerce and NDIS operation.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "privacy": "node scripts/check-private.mjs",
+    "test": "node scripts/check-private.mjs && node --test"
+  }
+}
