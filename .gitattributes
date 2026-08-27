@@ -1,0 +1,4 @@
+# Keep line endings identical everywhere. The build test compares the committed
+# docs/index.html byte for byte against a fresh render, so CRLF on one side and
+# LF on the other would fail CI on Linux and pass on Windows.
+* text=auto eol=lf
